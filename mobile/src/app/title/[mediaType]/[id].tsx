@@ -23,6 +23,7 @@ import {
   getSeason,
   relatedTo,
 } from '../../../lib/api';
+import { displayCertification } from '../../../lib/rating';
 import { formatRating, formatRuntime, formatYear, mediaLabel } from '../../../lib/format';
 import { useSaved } from '../../../lib/saved';
 import { colors, fonts, layout, radii, spacing } from '../../../lib/theme';
@@ -111,7 +112,7 @@ export default function TitleScreen() {
   const rating = formatRating(details.rating);
   const year = formatYear(details.year);
   const runtime = formatRuntime(details.runtimeMinutes);
-  const cert = details.certification?.trim();
+  const cert = displayCertification(details.certification, details.genres, mediaType);
   const genres = details.genres ?? [];
   const actors = details.actors ?? [];
   const tabs: { key: TabKey; label: string }[] = [

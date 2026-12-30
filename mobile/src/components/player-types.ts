@@ -4,6 +4,7 @@ export interface PlayerHandle {
   toggle: () => void;
   seekBy: (seconds: number) => void;
   seekTo: (seconds: number) => void;
+  enterFullscreen: () => void;
 }
 
 export interface PlayerSurfaceProps {

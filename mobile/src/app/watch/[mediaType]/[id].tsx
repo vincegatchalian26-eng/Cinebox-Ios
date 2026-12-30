@@ -1,11 +1,11 @@
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -21,8 +21,10 @@ import type { PlayerHandle, PlayerStatus } from '../../../components/player-type
 import { PosterRail } from '../../../components/poster-rail';
 import { ErrorMessage } from '../../../components/ui';
 import {
+  assetUrl,
   getCatalogue,
   getDetails,
+  getSeason,
   getStream,
   mediaUrl,
   relatedTo,
@@ -35,12 +37,52 @@ import {
   formatYear,
   mediaLabel,
 } from '../../../lib/format';
+import { displayCertification } from '../../../lib/rating';
 import { useSaved } from '../../../lib/saved';
+import { cueAt, loadSubtitleCues, type SubtitleCue } from '../../../lib/subtitles';
 import { colors, fonts, radii, spacing } from '../../../lib/theme';
-import type { MediaType } from '../../../lib/types';
+import type { StreamCandidate } from '../../../lib/types';
 import { useAsync } from '../../../lib/use-async';
 
 const SKIP_SECONDS = 15;
+const AUTO_FALLBACK_DELAY_MS = 700;
+const SERVER_RANK: Record<string, number> = { movienerds: 0, cineruv: 1, vidrift: 2 };
+
+function qualityScore(quality?: string | null): number {
+  if (!quality) return 0;
+  const value = quality.toLowerCase();
+  if (/2160|4k|uhd/.test(value)) return 2160;
+  if (/1440/.test(value)) return 1440;
+  if (/1080|fhd/.test(value)) return 1080;
+  if (/720|hd/.test(value)) return 720;
+  if (/480/.test(value)) return 480;
+  if (/360/.test(value)) return 360;
+  return 1;
+}
+
+function rankCandidates(candidates: StreamCandidate[]): StreamCandidate[] {
+  return candidates
+    .map((candidate, index) => ({ candidate, index }))
+    .sort(
+      (a, b) =>
+        qualityScore(b.candidate.quality) - qualityScore(a.candidate.quality) ||
+        (SERVER_RANK[a.candidate.server ?? ''] ?? 9) - (SERVER_RANK[b.candidate.server ?? ''] ?? 9) ||
+        a.index - b.index,
+    )
+    .map(({ candidate }) => candidate);
+}
+
+function qualityHeight(candidate: StreamCandidate): number {
+  return qualityScore(candidate.quality ?? candidate.label);
+}
+
+function qualityDetail(height: number): string {
+  if (height >= 2160) return '4K · needs a fast connection';
+  if (height >= 1440) return '2K · needs a fast connection';
+  if (height >= 1080) return 'Full HD · needs a fast connection';
+  if (height >= 720) return 'HD · lighter on data';
+  return 'SD · lightest on data';
+}
 
 export default function WatchScreen() {
   const insets = useSafeAreaInsets();
@@ -52,7 +94,7 @@ export default function WatchScreen() {
     episode?: string;
     episodeTitle?: string;
   }>();
-  const mediaType: MediaType = params.mediaType === 'tv' ? 'tv' : 'movie';
+  const mediaType = params.mediaType === 'tv' ? ('tv' as const) : ('movie' as const);
   const id = params.id ?? '';
   const season = params.season ? Number(params.season) : undefined;
   const episode = params.episode ? Number(params.episode) : undefined;
@@ -66,11 +108,21 @@ export default function WatchScreen() {
     ]);
     const candidates = stream.candidates ?? [];
     if (!candidates.length) throw new Error(stream.error || 'No playable source was found for this title.');
-    return { details, candidates, related: relatedTo(details, catalogue, 12) };
+    return {
+      details,
+      candidates,
+      subtitles: stream.subtitles ?? [],
+      related: relatedTo(details, catalogue, 12),
+    };
   }, [mediaType, id, season, episode]);
 
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [subtitlesOpen, setSubtitlesOpen] = useState(false);
+  const [qualityOpen, setQualityOpen] = useState(false);
+  const [preferredHeight, setPreferredHeight] = useState<number | null>(null);
+  const [subtitleId, setSubtitleId] = useState<string | null>(null);
+  const [cues, setCues] = useState<SubtitleCue[]>([]);
+  const [subtitleError, setSubtitleError] = useState<string | null>(null);
   const playerRef = useRef<PlayerHandle>(null);
   const [playing, setPlaying] = useState(false);
   const [status, setStatus] = useState<PlayerStatus>('loading');
@@ -78,14 +130,37 @@ export default function WatchScreen() {
   const [duration, setDuration] = useState(0);
   const [buffered, setBuffered] = useState(0);
   const [trackWidth, setTrackWidth] = useState(0);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [nextEpisode, setNextEpisode] = useState<{ season: number; episode: number; name?: string } | null>(
+    null,
+  );
 
   useEffect(() => {
-    setSelectedIndex(0);
+    setAttempt(0);
+    setSubtitleId(null);
+    setSubtitlesOpen(false);
+    setQualityOpen(false);
+    setControlsVisible(true);
   }, [mediaType, id, season, episode]);
 
-  const candidates = data?.candidates ?? [];
-  const candidate = candidates[selectedIndex] ?? candidates[0];
+  const ranked = useMemo(() => rankCandidates(data?.candidates ?? []), [data]);
+  const qualityOptions = useMemo(() => {
+    const heights = new Set<number>();
+    for (const item of ranked) {
+      const height = qualityHeight(item);
+      if (height > 1) heights.add(height);
+    }
+    return Array.from(heights).sort((a, b) => b - a);
+  }, [ranked]);
+  const ordered = useMemo(() => {
+    if (preferredHeight == null) return ranked;
+    const preferred = ranked.filter((item) => qualityHeight(item) === preferredHeight);
+    const others = ranked.filter((item) => qualityHeight(item) !== preferredHeight);
+    return [...preferred, ...others];
+  }, [ranked, preferredHeight]);
+  const candidate = ordered[attempt] ?? null;
   const source = candidate ? mediaUrl(candidate.url) : null;
+  const hasFallback = attempt + 1 < ordered.length;
 
   useEffect(() => {
     setCurrentTime(0);
@@ -95,18 +170,95 @@ export default function WatchScreen() {
     setPlaying(false);
   }, [source]);
 
+  useEffect(() => {
+    if (status !== 'error' || !hasFallback) return;
+    const timer = setTimeout(() => setAttempt((index) => index + 1), AUTO_FALLBACK_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [status, hasFallback]);
+
+  const details = data?.details ?? null;
+  const subtitleTracks = data?.subtitles ?? [];
+  const selectedTrack = subtitleTracks.find((track) => track.id === subtitleId) ?? null;
+
+  useEffect(() => {
+    if (!selectedTrack) {
+      setCues([]);
+      setSubtitleError(null);
+      return;
+    }
+    const controller = new AbortController();
+    setCues([]);
+    setSubtitleError(null);
+    loadSubtitleCues(selectedTrack.url, controller.signal)
+      .then((nextCues) => {
+        if (!controller.signal.aborted) setCues(nextCues);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setCues([]);
+        setSubtitleError('These subtitles could not be loaded.');
+      });
+    return () => controller.abort();
+  }, [selectedTrack?.url]);
+
+  useEffect(() => {
+    setNextEpisode(null);
+    if (mediaType !== 'tv' || !details || season == null || episode == null) return;
+    let cancelled = false;
+    const findNext = async () => {
+      const current = await getSeason('tv', details.id, season).catch(() => []);
+      if (cancelled) return;
+      const upcoming = current.filter((entry) => entry.id > episode).sort((a, b) => a.id - b.id)[0];
+      if (upcoming) {
+        setNextEpisode({ season, episode: upcoming.id, name: upcoming.name });
+        return;
+      }
+      const laterSeasons = (details.seasons ?? [])
+        .filter((entry) => entry.number > season)
+        .sort((a, b) => a.number - b.number);
+      for (const nextSeason of laterSeasons) {
+        const nextEpisodes = await getSeason('tv', details.id, nextSeason.number).catch(() => []);
+        if (cancelled) return;
+        const first = [...nextEpisodes].sort((a, b) => a.id - b.id)[0];
+        if (first) {
+          setNextEpisode({ season: nextSeason.number, episode: first.id, name: first.name });
+          return;
+        }
+      }
+    };
+    findNext();
+    return () => {
+      cancelled = true;
+    };
+  }, [mediaType, details, season, episode]);
+
+  const goToNextEpisode = () => {
+    if (!nextEpisode) return;
+    router.replace({
+      pathname: '/watch/[mediaType]/[id]',
+      params: {
+        mediaType: 'tv',
+        id: String(id),
+        title: details?.title ?? '',
+        season: String(nextEpisode.season),
+        episode: String(nextEpisode.episode),
+        ...(nextEpisode.name ? { episodeTitle: nextEpisode.name } : {}),
+      },
+    });
+  };
+
   const goBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/');
   };
 
-  const details = data?.details ?? null;
+  const backdrop = assetUrl(details?.backdrop) ?? assetUrl(details?.poster) ?? null;
   const displayTitle = details?.title || params.title || (mediaType === 'tv' ? 'Episode' : 'Film');
   const isTv = mediaType === 'tv';
   const runtime = formatRuntime(details?.runtimeMinutes);
   const rating = formatRating(details?.rating);
   const year = formatYear(details?.year);
-  const cert = details?.certification?.trim();
+  const cert = details ? displayCertification(details.certification, details.genres, mediaType) : null;
   const genres = details?.genres ?? [];
   const subtitle = isTv && season != null && episode != null ? `S${season} E${episode} · Now playing` : 'Now playing';
   const eyebrow = isTv
@@ -122,7 +274,7 @@ export default function WatchScreen() {
   const savedState = details ? saved.isSaved(mediaType, details.id) : false;
   const progress = duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0;
   const bufferedPct = duration > 0 ? Math.max(0, Math.min(1, buffered / duration)) : 0;
-  const hasMoreSources = candidates.length > 1;
+  const activeCue = selectedTrack ? cueAt(cues, currentTime) : null;
 
   const toggleSaved = () => {
     if (!details) return;
@@ -144,23 +296,18 @@ export default function WatchScreen() {
     Share.share({ message: `${displayTitle} on CineBox\n${url}`, url }).catch(() => undefined);
   };
 
-  const tryNextSource = () => {
-    if (!hasMoreSources) {
-      reload();
-      return;
-    }
-    setSelectedIndex((index) => (index + 1) % candidates.length);
-  };
-
   const seekFromX = (x: number) => {
     if (trackWidth <= 0 || duration <= 0) return;
     const ratio = Math.max(0, Math.min(1, x / trackWidth));
     playerRef.current?.seekTo(ratio * duration);
   };
 
+  const subtitlesLabel = selectedTrack ? `Subtitles, ${selectedTrack.label}` : 'Subtitles, off';
+  const qualityLabel = preferredHeight ? `Quality, ${preferredHeight}p` : 'Quality, auto';
+
   return (
     <View style={styles.screen}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <View style={[styles.topBar, { paddingTop: insets.top + 6 }]}>
         <Pressable
           onPress={goBack}
@@ -168,7 +315,7 @@ export default function WatchScreen() {
           accessibilityLabel="Go back"
           style={({ pressed }) => [styles.roundButton, pressed && styles.pressed]}
         >
-          <Icon name="chevron-back" size={22} color={colors.white} />
+          <Icon name="chevron-back" size={22} color={colors.ink} />
         </Pressable>
         <View style={styles.topCenter}>
           <Text style={styles.topTitle} numberOfLines={1}>
@@ -178,14 +325,7 @@ export default function WatchScreen() {
             {subtitle}
           </Text>
         </View>
-        <Pressable
-          onPress={() => setSourcesOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Playback sources"
-          style={({ pressed }) => [styles.roundButton, pressed && styles.pressed]}
-        >
-          <Icon name="ellipsis-horizontal" size={21} color={colors.white} />
-        </Pressable>
+        <View style={styles.topSpacer} />
       </View>
 
       {loading ? (
@@ -193,12 +333,12 @@ export default function WatchScreen() {
           <View style={styles.videoFrame}>
             <View style={styles.videoLoading}>
               <ActivityIndicator color={colors.white} />
-              <Text style={styles.loadingText}>Finding a source…</Text>
+              <Text style={styles.loadingText}>Finding the best stream…</Text>
             </View>
           </View>
         </View>
       ) : error || !data || !source ? (
-        <ErrorMessage message={error ?? 'Playback is unavailable right now.'} onRetry={reload} tone="night" />
+        <ErrorMessage message={error ?? 'Playback is unavailable right now.'} onRetry={reload} tone="paper" />
       ) : (
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -218,97 +358,179 @@ export default function WatchScreen() {
               }}
             />
 
-            {status === 'loading' ? (
-              <View style={styles.centerLayer} pointerEvents="none">
-                <View style={styles.spinner}>
-                  <ActivityIndicator color={colors.white} />
-                </View>
-              </View>
+            {status !== 'ready' && backdrop ? (
+              <Image
+                source={{ uri: backdrop }}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                transition={200}
+                accessibilityLabel={`${displayTitle} artwork`}
+                pointerEvents="none"
+              />
             ) : null}
 
-            {status === 'error' ? (
-              <View style={styles.centerLayer}>
-                <Text style={styles.errorTitle}>This source didn&apos;t load.</Text>
-                <View style={styles.errorActions}>
-                  <Pressable
-                    onPress={tryNextSource}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [styles.errorButton, pressed && styles.pressed]}
-                  >
-                    <Text style={styles.errorButtonText}>{hasMoreSources ? 'Try next source' : 'Reload'}</Text>
-                  </Pressable>
-                  {hasMoreSources ? (
-                    <Pressable
-                      onPress={() => setSourcesOpen(true)}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [styles.errorButtonGhost, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.errorButtonText}>Sources</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              </View>
-            ) : (
+            {status === 'loading' ? (
               <>
-                <LinearGradient
-                  colors={['rgba(0,0,0,0.32)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']}
-                  locations={[0, 0.42, 1]}
-                  style={StyleSheet.absoluteFill}
-                  pointerEvents="none"
-                />
-                <View style={styles.centerControls}>
-                  <Pressable
-                    onPress={() => playerRef.current?.seekBy(-SKIP_SECONDS)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Rewind ${SKIP_SECONDS} seconds`}
-                    hitSlop={6}
-                    style={({ pressed }) => [styles.skipButton, pressed && styles.pressed]}
-                  >
-                    <MaterialIcon name="rewind-15" size={30} color={colors.white} />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => playerRef.current?.toggle()}
-                    accessibilityRole="button"
-                    accessibilityLabel={playing ? 'Pause' : 'Play'}
-                    style={({ pressed }) => [styles.playButton, pressed && styles.playButtonPressed]}
-                  >
-                    <View style={playing ? undefined : styles.playIconNudge}>
-                      <Icon name={playing ? 'pause' : 'play'} size={26} color={colors.ink} />
-                    </View>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => playerRef.current?.seekBy(SKIP_SECONDS)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Forward ${SKIP_SECONDS} seconds`}
-                    hitSlop={6}
-                    style={({ pressed }) => [styles.skipButton, pressed && styles.pressed]}
-                  >
-                    <MaterialIcon name="fast-forward-15" size={30} color={colors.white} />
-                  </Pressable>
-                </View>
-
-                <View style={styles.progressArea}>
-                  <Pressable
-                    onPress={(event) => seekFromX(event.nativeEvent.locationX)}
-                    onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
-                    accessibilityRole="adjustable"
-                    accessibilityLabel="Playback position"
-                    accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(currentTime) }}
-                    style={styles.trackHit}
-                  >
-                    <View style={styles.track}>
-                      <View style={[styles.trackBuffered, { width: `${bufferedPct * 100}%` }]} />
-                      <View style={[styles.trackFill, { width: `${progress * 100}%` }]} />
-                      <View style={[styles.knob, { left: `${progress * 100}%` }]} />
-                    </View>
-                  </Pressable>
-                  <View style={styles.times}>
-                    <Text style={styles.timeText}>{formatClock(currentTime)}</Text>
-                    <Text style={styles.timeText}>{formatRemaining(currentTime, duration)}</Text>
+                <View style={styles.scrim} pointerEvents="none" />
+                <View style={styles.centerLayer} pointerEvents="none">
+                  <View style={styles.spinner}>
+                    <ActivityIndicator color={colors.white} />
                   </View>
                 </View>
               </>
+            ) : null}
+
+            {status === 'error' ? (
+              <>
+                <View style={styles.scrim} pointerEvents="none" />
+                <View style={styles.centerLayer}>
+                  <Text style={styles.errorTitle}>
+                    {hasFallback ? 'Switching to another stream…' : 'Playback is unavailable right now.'}
+                  </Text>
+                  {!hasFallback ? (
+                    <View style={styles.errorActions}>
+                      <Pressable
+                        onPress={reload}
+                        accessibilityRole="button"
+                        style={({ pressed }) => [styles.errorButton, pressed && styles.pressed]}
+                      >
+                        <Text style={styles.errorButtonText}>Reload</Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
+                </View>
+              </>
+            ) : (
+              <>
+                <Pressable
+                  onPress={() => setControlsVisible((visible) => !visible)}
+                  accessibilityRole="button"
+                  accessibilityLabel={controlsVisible ? 'Hide player controls' : 'Show player controls'}
+                  style={StyleSheet.absoluteFill}
+                />
+                {controlsVisible ? (
+                  <>
+                    <LinearGradient
+                      colors={['rgba(0,0,0,0.32)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']}
+                      locations={[0, 0.42, 1]}
+                      style={StyleSheet.absoluteFill}
+                      pointerEvents="none"
+                    />
+                    <View style={styles.centerControls} pointerEvents="box-none">
+                      <Pressable
+                        onPress={() => playerRef.current?.seekBy(-SKIP_SECONDS)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Rewind ${SKIP_SECONDS} seconds`}
+                        hitSlop={6}
+                        style={({ pressed }) => [styles.skipButton, pressed && styles.pressed]}
+                      >
+                        <MaterialIcon name="rewind-15" size={30} color={colors.white} />
+                      </Pressable>
+                      <Pressable
+                        onPress={() => playerRef.current?.toggle()}
+                        accessibilityRole="button"
+                        accessibilityLabel={playing ? 'Pause' : 'Play'}
+                        style={({ pressed }) => [styles.playButton, pressed && styles.playButtonPressed]}
+                      >
+                        <View style={playing ? undefined : styles.playIconNudge}>
+                          <Icon name={playing ? 'pause' : 'play'} size={26} color={colors.ink} />
+                        </View>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => playerRef.current?.seekBy(SKIP_SECONDS)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Forward ${SKIP_SECONDS} seconds`}
+                        hitSlop={6}
+                        style={({ pressed }) => [styles.skipButton, pressed && styles.pressed]}
+                      >
+                        <MaterialIcon name="fast-forward-15" size={30} color={colors.white} />
+                      </Pressable>
+                    </View>
+
+                    <View style={styles.progressArea} pointerEvents="box-none">
+                      <Pressable
+                        onPress={(event) => seekFromX(event.nativeEvent.locationX)}
+                        onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
+                        accessibilityRole="adjustable"
+                        accessibilityLabel="Playback position"
+                        accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(currentTime) }}
+                        style={styles.trackHit}
+                      >
+                        <View style={styles.track}>
+                          <View style={[styles.trackBuffered, { width: `${bufferedPct * 100}%` }]} />
+                          <View style={[styles.trackFill, { width: `${progress * 100}%` }]} />
+                          <View style={[styles.knob, { left: `${progress * 100}%` }]} />
+                        </View>
+                      </Pressable>
+                      <View style={styles.bottomRow} pointerEvents="box-none">
+                        <Text style={styles.timeText}>{formatClock(currentTime)}</Text>
+                        <View style={styles.bottomRight}>
+                          <Text style={styles.timeText}>{formatRemaining(currentTime, duration)}</Text>
+                          <Pressable
+                            onPress={() => setQualityOpen(true)}
+                            accessibilityRole="button"
+                            accessibilityLabel={qualityLabel}
+                            hitSlop={4}
+                            style={({ pressed }) => [
+                              styles.playerIconButton,
+                              preferredHeight != null && styles.playerIconButtonActive,
+                              pressed && styles.pressed,
+                            ]}
+                          >
+                            <MaterialIcon name="high-definition" size={20} color={colors.white} />
+                          </Pressable>
+                          <Pressable
+                            onPress={() => setSubtitlesOpen(true)}
+                            accessibilityRole="button"
+                            accessibilityLabel={subtitlesLabel}
+                            hitSlop={4}
+                            style={({ pressed }) => [
+                              styles.playerIconButton,
+                              selectedTrack && styles.playerIconButtonActive,
+                              pressed && styles.pressed,
+                            ]}
+                          >
+                            <MaterialIcon
+                              name={selectedTrack ? 'closed-caption' : 'closed-caption-outline'}
+                              size={20}
+                              color={colors.white}
+                            />
+                          </Pressable>
+                          <Pressable
+                            onPress={() => playerRef.current?.enterFullscreen()}
+                            accessibilityRole="button"
+                            accessibilityLabel="Fullscreen"
+                            hitSlop={4}
+                            style={({ pressed }) => [styles.playerIconButton, pressed && styles.pressed]}
+                          >
+                            <Icon name="expand" size={18} color={colors.white} />
+                          </Pressable>
+                        </View>
+                      </View>
+                    </View>
+
+                    {nextEpisode ? (
+                      <Pressable
+                        onPress={goToNextEpisode}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Next episode, season ${nextEpisode.season} episode ${nextEpisode.episode}`}
+                        hitSlop={6}
+                        style={({ pressed }) => [styles.nextEpisodeButton, pressed && styles.pressed]}
+                      >
+                        <MaterialIcon name="skip-next" size={18} color={colors.white} />
+                        <Text style={styles.nextEpisodeText}>Next episode</Text>
+                      </Pressable>
+                    ) : null}
+                  </>
+                ) : null}
+              </>
             )}
+
+            {activeCue ? (
+              <View style={styles.cueLayer} pointerEvents="none">
+                <Text style={styles.cueText}>{activeCue.text}</Text>
+              </View>
+            ) : null}
           </View>
 
           <View style={styles.meta}>
@@ -320,7 +542,7 @@ export default function WatchScreen() {
               <View style={styles.facts}>
                 {rating ? (
                   <>
-                    <Icon name="star" size={13} color={colors.star} />
+                    <Icon name="star" size={13} color={colors.starDark} />
                     <Text style={styles.fact}>{rating}</Text>
                   </>
                 ) : null}
@@ -341,8 +563,8 @@ export default function WatchScreen() {
                 accessibilityLabel={savedState ? 'Remove from My List' : 'Add to My List'}
                 style={({ pressed }) => [styles.chip, savedState && styles.chipActive, pressed && styles.pressed]}
               >
-                <Icon name={savedState ? 'bookmark' : 'bookmark-outline'} size={15} color={colors.white} />
-                <Text style={styles.chipText}>{savedState ? 'Saved' : 'My List'}</Text>
+                <Icon name={savedState ? 'bookmark' : 'bookmark-outline'} size={15} color={savedState ? colors.white : colors.ink} />
+                <Text style={[styles.chipText, savedState && styles.chipTextActive]}>{savedState ? 'Saved' : 'My List'}</Text>
               </Pressable>
               <Pressable
                 onPress={onShare}
@@ -350,19 +572,8 @@ export default function WatchScreen() {
                 accessibilityLabel="Share this title"
                 style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
               >
-                <Icon name="share-outline" size={15} color={colors.white} />
+                <Icon name="share-outline" size={15} color={colors.ink} />
                 <Text style={styles.chipText}>Share</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setSourcesOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel={`Sources, source ${selectedIndex + 1} of ${candidates.length}`}
-                style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
-              >
-                <Icon name="layers-outline" size={15} color={colors.white} />
-                <Text style={styles.chipText}>
-                  Sources{candidates.length > 1 ? ` · ${selectedIndex + 1}/${candidates.length}` : ''}
-                </Text>
               </Pressable>
             </View>
 
@@ -372,70 +583,187 @@ export default function WatchScreen() {
           </View>
 
           {data.related.length ? (
-            <PosterRail title="More like this" items={data.related} tone="night" />
+            <PosterRail title="More like this" items={data.related} tone="paper" />
           ) : null}
         </ScrollView>
       )}
 
       <Modal
-        visible={sourcesOpen}
+        visible={subtitlesOpen}
         transparent
         animationType="slide"
-        onRequestClose={() => setSourcesOpen(false)}
+        onRequestClose={() => setSubtitlesOpen(false)}
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setSourcesOpen(false)} accessibilityLabel="Close sources" />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}>
-          <View style={styles.sheetHead}>
-            <View>
-              <Text style={styles.sheetTitle}>Sources</Text>
-              <Text style={styles.sheetSub}>
-                {candidates.length
-                  ? `${candidates.length} ${candidates.length === 1 ? 'source' : 'sources'} found`
-                  : 'No sources loaded yet'}
-              </Text>
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setSubtitlesOpen(false)}
+          accessibilityLabel="Close subtitles"
+        >
+          <Pressable
+            style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}
+            onPress={(event) => event.stopPropagation()}
+          >
+            <View style={styles.sheetHead}>
+              <View>
+                <Text style={styles.sheetTitle}>Subtitles</Text>
+                <Text style={styles.sheetSub}>
+                  {subtitleTracks.length
+                    ? 'Pick a track for this title'
+                    : 'No subtitle tracks are available for this title'}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setSubtitlesOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close subtitles"
+                style={({ pressed }) => [styles.roundButton, pressed && styles.pressed]}
+              >
+                <Icon name="close" size={20} color={colors.ink} />
+              </Pressable>
             </View>
+
             <Pressable
-              onPress={() => setSourcesOpen(false)}
+              onPress={() => {
+                setSubtitleId(null);
+                setSubtitlesOpen(false);
+              }}
               accessibilityRole="button"
-              accessibilityLabel="Close sources"
-              style={({ pressed }) => [styles.roundButton, pressed && styles.pressed]}
+              accessibilityState={{ selected: !selectedTrack }}
+              accessibilityLabel="Subtitles off"
+              style={({ pressed }) => [
+                styles.trackRow,
+                !selectedTrack && styles.trackRowActive,
+                pressed && styles.pressed,
+              ]}
             >
-              <Icon name="close" size={20} color={colors.white} />
+              <View style={styles.trackRowText}>
+                <Text style={styles.trackLabel}>Off</Text>
+                <Text style={styles.trackDetail}>Hide subtitles</Text>
+              </View>
+              {!selectedTrack ? (
+                <Icon name="checkmark-circle" size={20} color={colors.red} />
+              ) : null}
             </Pressable>
-          </View>
-          <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
-            {candidates.map((entry, index) => {
-              const active = index === selectedIndex;
-              const label = entry.label || entry.quality || `Source ${index + 1}`;
-              const detail = [entry.server, entry.quality, entry.kind].filter(Boolean).join(' · ');
+
+            {subtitleTracks.map((track) => {
+              const active = track.id === subtitleId;
               return (
                 <Pressable
-                  key={`${entry.url}-${index}`}
+                  key={track.id}
                   onPress={() => {
-                    setSelectedIndex(index);
-                    setSourcesOpen(false);
+                    setSubtitleId(track.id);
+                    setSubtitlesOpen(false);
                   }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
-                  accessibilityLabel={`${label}${detail ? `, ${detail}` : ''}`}
-                  style={({ pressed }) => [styles.sourceRow, active && styles.sourceRowActive, pressed && styles.pressed]}
+                  accessibilityLabel={`Subtitles ${track.label}`}
+                  style={({ pressed }) => [
+                    styles.trackRow,
+                    active && styles.trackRowActive,
+                    pressed && styles.pressed,
+                  ]}
                 >
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.sourceLabel} numberOfLines={1}>
-                      {label}
-                    </Text>
-                    {detail ? (
-                      <Text style={styles.sourceDetail} numberOfLines={1}>
-                        {detail}
-                      </Text>
-                    ) : null}
+                  <View style={styles.trackRowText}>
+                    <Text style={styles.trackLabel}>{track.label}</Text>
+                    <Text style={styles.trackDetail}>{track.language.toUpperCase()}</Text>
                   </View>
-                  {active ? <Icon name="checkmark-circle" size={20} color={colors.redBright} /> : null}
+                  {active ? <Icon name="checkmark-circle" size={20} color={colors.red} /> : null}
                 </Pressable>
               );
             })}
-          </ScrollView>
-        </View>
+
+            {subtitleError ? <Text style={styles.subtitleError}>{subtitleError}</Text> : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <Modal
+        visible={qualityOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setQualityOpen(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setQualityOpen(false)}
+          accessibilityLabel="Close quality"
+        >
+          <Pressable
+            style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}
+            onPress={(event) => event.stopPropagation()}
+          >
+            <View style={styles.sheetHead}>
+              <View>
+                <Text style={styles.sheetTitle}>Quality</Text>
+                <Text style={styles.sheetSub}>
+                  {qualityOptions.length > 1
+                    ? 'Pick a lower quality if your connection is slow'
+                    : 'Playing the best available quality'}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setQualityOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close quality"
+                style={({ pressed }) => [styles.roundButton, pressed && styles.pressed]}
+              >
+                <Icon name="close" size={20} color={colors.ink} />
+              </Pressable>
+            </View>
+
+            <Pressable
+              onPress={() => {
+                setPreferredHeight(null);
+                setAttempt(0);
+                setQualityOpen(false);
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: preferredHeight == null }}
+              accessibilityLabel="Quality auto"
+              style={({ pressed }) => [
+                styles.trackRow,
+                preferredHeight == null && styles.trackRowActive,
+                pressed && styles.pressed,
+              ]}
+            >
+              <View style={styles.trackRowText}>
+                <Text style={styles.trackLabel}>Auto</Text>
+                <Text style={styles.trackDetail}>Best available quality</Text>
+              </View>
+              {preferredHeight == null ? (
+                <Icon name="checkmark-circle" size={20} color={colors.red} />
+              ) : null}
+            </Pressable>
+
+            {qualityOptions.map((height) => {
+              const active = preferredHeight === height;
+              return (
+                <Pressable
+                  key={height}
+                  onPress={() => {
+                    setPreferredHeight(height);
+                    setAttempt(0);
+                    setQualityOpen(false);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`Quality ${height}p`}
+                  style={({ pressed }) => [
+                    styles.trackRow,
+                    active && styles.trackRowActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View style={styles.trackRowText}>
+                    <Text style={styles.trackLabel}>{height}p</Text>
+                    <Text style={styles.trackDetail}>{qualityDetail(height)}</Text>
+                  </View>
+                  {active ? <Icon name="checkmark-circle" size={20} color={colors.red} /> : null}
+                </Pressable>
+              );
+            })}
+          </Pressable>
+        </Pressable>
       </Modal>
     </View>
   );
@@ -444,7 +772,7 @@ export default function WatchScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.black,
+    backgroundColor: colors.white,
   },
   topBar: {
     paddingHorizontal: 14,
@@ -459,9 +787,9 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.glassDark,
+    backgroundColor: colors.paperRaised,
     borderWidth: 1,
-    borderColor: colors.glassDarkBorder,
+    borderColor: colors.lineStrong,
   },
   pressed: {
     opacity: 0.68,
@@ -470,30 +798,30 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
   },
+  topSpacer: {
+    width: 44,
+    height: 44,
+  },
   topTitle: {
     fontFamily: fonts.semibold,
     fontSize: 15,
-    letterSpacing: -0.1,
-    color: colors.white,
+    letterSpacing: -0.2,
+    color: colors.ink,
   },
   topSubtitle: {
     marginTop: 1,
     fontFamily: fonts.medium,
     fontSize: 11.5,
-    color: colors.onNightMuted,
+    color: colors.muted,
   },
   loadingArea: {
     flex: 1,
   },
   videoFrame: {
-    marginTop: 12,
-    marginHorizontal: 16,
+    marginTop: 6,
     aspectRatio: 16 / 9,
-    borderRadius: 24,
     overflow: 'hidden',
     backgroundColor: '#000000',
-    borderWidth: 1,
-    borderColor: colors.nightLine,
   },
   videoLoading: {
     flex: 1,
@@ -506,6 +834,14 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     color: colors.onNightMuted,
   },
+  scrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.42)',
+  },
   centerLayer: {
     position: 'absolute',
     top: 0,
@@ -514,7 +850,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.55)',
     paddingHorizontal: 18,
   },
   spinner: {
@@ -544,16 +879,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.red,
   },
-  errorButtonGhost: {
-    minHeight: 40,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.glassDark,
-    borderWidth: 1,
-    borderColor: colors.glassDarkBorder,
-  },
   errorButtonText: {
     fontFamily: fonts.semibold,
     fontSize: 13,
@@ -564,12 +889,11 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     top: 0,
-    bottom: 30,
+    bottom: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 26,
-    pointerEvents: 'box-none',
   },
   skipButton: {
     width: 46,
@@ -595,12 +919,12 @@ const styles = StyleSheet.create({
   },
   progressArea: {
     position: 'absolute',
-    left: 12,
-    right: 12,
-    bottom: 6,
+    left: 14,
+    right: 10,
+    bottom: 4,
   },
   trackHit: {
-    height: 26,
+    height: 24,
     justifyContent: 'center',
   },
   track: {
@@ -633,16 +957,73 @@ const styles = StyleSheet.create({
     borderRadius: 5.5,
     backgroundColor: colors.white,
   },
-  times: {
+  bottomRow: {
     marginTop: -2,
+    minHeight: 34,
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
   },
+  bottomRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  playerIconButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.34)',
+  },
+  playerIconButtonActive: {
+    backgroundColor: colors.red,
+  },
+  nextEpisodeButton: {
+    position: 'absolute',
+    right: 10,
+    bottom: 58,
+    height: 34,
+    paddingHorizontal: 12,
+    borderRadius: 17,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.glassDark,
+    borderWidth: 1,
+    borderColor: colors.glassDarkBorder,
+  },
+  nextEpisodeText: {
+    fontFamily: fonts.semibold,
+    fontSize: 12,
+    color: colors.white,
+  },
   timeText: {
+    marginRight: 4,
     fontFamily: fonts.semibold,
     fontSize: 10.5,
     color: colors.onNightSoft,
     fontVariant: ['tabular-nums'],
+  },
+  cueLayer: {
+    position: 'absolute',
+    left: 18,
+    right: 18,
+    bottom: 46,
+    alignItems: 'center',
+  },
+  cueText: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 4,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(0,0,0,0.66)',
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.white,
+    textAlign: 'center',
   },
   meta: {
     marginTop: 18,
@@ -652,15 +1033,15 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: 10.5,
     letterSpacing: 1.5,
-    color: colors.redBright,
+    color: colors.red,
   },
   title: {
-    marginTop: 5,
+    marginTop: 6,
     fontFamily: fonts.serif,
-    fontSize: 35,
-    lineHeight: 36,
-    letterSpacing: -0.4,
-    color: colors.white,
+    fontSize: 30,
+    lineHeight: 34,
+    letterSpacing: -0.7,
+    color: colors.ink,
   },
   facts: {
     marginTop: 10,
@@ -677,13 +1058,13 @@ const styles = StyleSheet.create({
   fact: {
     fontFamily: fonts.medium,
     fontSize: 12.5,
-    color: colors.onNightMuted,
+    color: colors.muted,
   },
   dot: {
     width: 3,
     height: 3,
     borderRadius: 1.5,
-    backgroundColor: 'rgba(255,255,255,0.4)',
+    backgroundColor: colors.lineStrong,
   },
   chips: {
     marginTop: 14,
@@ -698,9 +1079,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    backgroundColor: colors.glassDark,
+    backgroundColor: colors.paperRaised,
     borderWidth: 1,
-    borderColor: colors.glassDarkBorder,
+    borderColor: colors.line,
   },
   chipActive: {
     backgroundColor: colors.red,
@@ -709,6 +1090,9 @@ const styles = StyleSheet.create({
   chipText: {
     fontFamily: fonts.semibold,
     fontSize: 12.5,
+    color: colors.ink,
+  },
+  chipTextActive: {
     color: colors.white,
   },
   overview: {
@@ -716,7 +1100,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: 14,
     lineHeight: 23,
-    color: colors.onNightSoft,
+    color: colors.inkSoft,
   },
   modalBackdrop: {
     flex: 1,
@@ -727,9 +1111,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
-    backgroundColor: colors.night,
+    backgroundColor: colors.white,
     borderTopWidth: 1,
-    borderColor: colors.nightLine,
+    borderColor: colors.line,
   },
   sheetHead: {
     flexDirection: 'row',
@@ -739,17 +1123,18 @@ const styles = StyleSheet.create({
   },
   sheetTitle: {
     fontFamily: fonts.serif,
-    fontSize: 26,
-    lineHeight: 28,
-    color: colors.white,
+    fontSize: 24,
+    lineHeight: 27,
+    letterSpacing: -0.5,
+    color: colors.ink,
   },
   sheetSub: {
     marginTop: 2,
     fontFamily: fonts.medium,
     fontSize: 12,
-    color: colors.onNightMuted,
+    color: colors.muted,
   },
-  sourceRow: {
+  trackRow: {
     minHeight: 58,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -758,22 +1143,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: colors.nightRaised,
+    backgroundColor: colors.paperRaised,
     borderWidth: 1,
-    borderColor: colors.nightLine,
+    borderColor: colors.line,
   },
-  sourceRowActive: {
-    borderColor: colors.redBright,
+  trackRowActive: {
+    borderColor: colors.red,
   },
-  sourceLabel: {
+  trackRowText: {
+    flex: 1,
+  },
+  trackLabel: {
     fontFamily: fonts.semibold,
     fontSize: 14,
-    color: colors.white,
+    color: colors.ink,
   },
-  sourceDetail: {
+  trackDetail: {
     marginTop: 2,
     fontFamily: fonts.medium,
     fontSize: 11.5,
-    color: colors.onNightMuted,
+    color: colors.muted,
+  },
+  subtitleError: {
+    marginTop: 4,
+    fontFamily: fonts.medium,
+    fontSize: 12,
+    color: colors.red,
   },
 });

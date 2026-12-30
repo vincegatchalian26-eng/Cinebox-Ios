@@ -72,8 +72,16 @@ export interface StreamCandidate {
   url: string;
 }
 
+export interface SubtitleTrack {
+  id: string;
+  label: string;
+  language: string;
+  url: string;
+}
+
 export interface StreamPayload {
   engine?: string;
   candidates: StreamCandidate[];
+  subtitles?: SubtitleTrack[];
   error?: string;
 }

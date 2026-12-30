@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AccountProvider } from '../lib/account';
 import { SavedProvider } from '../lib/saved';
 import { colors, layout, shadows } from '../lib/theme';
 import '../global.css';
@@ -34,24 +35,27 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <SavedProvider>
-        <View style={styles.page}>
-          <View style={styles.shell}>
-            <StatusBar style="dark" />
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.paper },
-                animation: 'slide_from_right',
-              }}
-            >
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="title/[mediaType]/[id]" />
-              <Stack.Screen name="watch/[mediaType]/[id]" options={{ animation: 'fade', contentStyle: { backgroundColor: colors.black } }} />
-              <Stack.Screen name="browse" />
-              <Stack.Screen name="+not-found" />
-            </Stack>
+        <AccountProvider>
+          <View style={styles.page}>
+            <View style={styles.shell}>
+              <StatusBar style="dark" />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.paper },
+                  animation: 'slide_from_right',
+                }}
+              >
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="title/[mediaType]/[id]" />
+                <Stack.Screen name="watch/[mediaType]/[id]" options={{ animation: 'fade', contentStyle: { backgroundColor: colors.black } }} />
+                <Stack.Screen name="browse" />
+                <Stack.Screen name="login" />
+                <Stack.Screen name="+not-found" />
+              </Stack>
+            </View>
           </View>
-        </View>
+        </AccountProvider>
       </SavedProvider>
     </SafeAreaProvider>
   );

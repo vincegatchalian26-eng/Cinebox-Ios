@@ -11,11 +11,12 @@ export const PlayerSurface = forwardRef<PlayerHandle, PlayerSurfaceProps>(functi
   { source, onPlayingChange, onTimeUpdate, onStatus },
   ref,
 ) {
+  const viewRef = useRef<VideoView>(null);
   const callbacks = useRef({ onPlayingChange, onTimeUpdate, onStatus });
   callbacks.current = { onPlayingChange, onTimeUpdate, onStatus };
 
   const player = useVideoPlayer(source, (instance) => {
-    instance.timeUpdateEventInterval = 0.5;
+    instance.timeUpdateEventInterval = 0.25;
     instance.play();
   }) as unknown as VideoPlayerInstance;
 
@@ -50,15 +51,19 @@ export const PlayerSurface = forwardRef<PlayerHandle, PlayerSurfaceProps>(functi
       seekTo: (seconds: number) => {
         player.currentTime = seconds;
       },
+      enterFullscreen: () => {
+        viewRef.current?.enterFullscreen().catch(() => undefined);
+      },
     }),
     [player],
   );
 
   return (
     <VideoView
+      ref={viewRef}
       player={player}
       style={StyleSheet.absoluteFill}
-      contentFit="cover"
+      contentFit="contain"
       nativeControls={false}
     />
   );

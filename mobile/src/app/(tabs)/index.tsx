@@ -11,6 +11,7 @@ import { PosterRail } from '../../components/poster-rail';
 import { TAB_BAR_CLEARANCE } from '../../components/glass-tab-bar';
 import { ErrorMessage, SkeletonBlock } from '../../components/ui';
 import { assetUrl, getDetails, getHome } from '../../lib/api';
+import { displayCertification } from '../../lib/rating';
 import { formatRating, formatRuntime, formatYear, mediaLabel } from '../../lib/format';
 import { useSaved } from '../../lib/saved';
 import { colors, fonts, radii, spacing, shadows } from '../../lib/theme';
@@ -121,7 +122,7 @@ function FeaturedCard({
   const rating = formatRating(featured.rating ?? details?.rating);
   const year = formatYear(featured.year);
   const runtime = formatRuntime(details?.runtimeMinutes);
-  const cert = details?.certification?.trim();
+  const cert = displayCertification(details?.certification, details?.genres, featured.mediaType);
   const genre = details?.genres?.[0];
   const eyebrow = [mediaLabel(featured.mediaType).toUpperCase(), runtime].filter(Boolean).join(' · ');
   const openTitle = () =>

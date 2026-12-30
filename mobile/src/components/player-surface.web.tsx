@@ -8,15 +8,17 @@ const VIDEO_STYLE = {
   inset: 0,
   width: '100%',
   height: '100%',
-  objectFit: 'cover',
+  objectFit: 'contain',
   backgroundColor: '#000000',
 } as const;
+
+type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 
 export const PlayerSurface = forwardRef<PlayerHandle, PlayerSurfaceProps>(function PlayerSurface(
   { source, onPlayingChange, onTimeUpdate, onStatus },
   ref,
 ) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const videoRef = useRef<FullscreenVideo | null>(null);
   const callbacks = useRef({ onPlayingChange, onTimeUpdate, onStatus });
   callbacks.current = { onPlayingChange, onTimeUpdate, onStatus };
 
@@ -41,6 +43,15 @@ export const PlayerSurface = forwardRef<PlayerHandle, PlayerSurfaceProps>(functi
       if (!video) return;
       video.currentTime = Math.max(0, seconds);
     },
+    enterFullscreen: () => {
+      const video = videoRef.current;
+      if (!video) return;
+      if (typeof video.requestFullscreen === 'function') {
+        video.requestFullscreen().catch(() => undefined);
+      } else if (typeof video.webkitEnterFullscreen === 'function') {
+        video.webkitEnterFullscreen();
+      }
+    },
   }));
 
   useEffect(() => {
@@ -48,6 +59,13 @@ export const PlayerSurface = forwardRef<PlayerHandle, PlayerSurfaceProps>(functi
     if (!video) return;
     let hls: Hls | null = null;
     callbacks.current.onStatus('loading');
+
+    const syncControls = () => {
+      const active = document.fullscreenElement === video;
+      video.controls = active;
+      if (!active) video.removeAttribute('controls');
+    };
+    document.addEventListener('fullscreenchange', syncControls);
 
     const begin = () => {
       video.play().catch(() => callbacks.current.onPlayingChange(false));
@@ -69,6 +87,7 @@ export const PlayerSurface = forwardRef<PlayerHandle, PlayerSurfaceProps>(functi
     }
 
     return () => {
+      document.removeEventListener('fullscreenchange', syncControls);
       hls?.destroy();
       video.removeAttribute('src');
       video.load();

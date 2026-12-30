@@ -36,8 +36,8 @@ export const colors = {
 } as const;
 
 export const fonts = {
-  serif: 'InstrumentSerif',
-  serifItalic: 'InstrumentSerif-Italic',
+  serif: 'InterTight-700',
+  serifItalic: 'InterTight-Italic-400',
   regular: 'InterTight-400',
   medium: 'InterTight-500',
   semibold: 'InterTight-600',

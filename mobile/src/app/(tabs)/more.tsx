@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TAB_BAR_CLEARANCE } from '../../components/glass-tab-bar';
 import { Icon, type IconName } from '../../components/icon';
+import { useAccount } from '../../lib/account';
 import { useSaved } from '../../lib/saved';
 import { colors, fonts, radii, spacing } from '../../lib/theme';
 
@@ -17,6 +18,7 @@ const BROWSE_ROWS: { kind: 'movie' | 'tv' | 'animation'; label: string; detail: 
 export default function MoreScreen() {
   const insets = useSafeAreaInsets();
   const saved = useSaved();
+  const account = useAccount();
   const version = Constants.expoConfig?.version ?? '1.0.0';
 
   const confirmClear = () => {
@@ -67,6 +69,40 @@ export default function MoreScreen() {
               <Icon name="chevron-forward" size={18} color={colors.faint} />
             </Pressable>
           ))}
+        </View>
+
+        <Text style={styles.kicker}>Account</Text>
+        <View style={styles.card}>
+          <Pressable
+            onPress={() => router.push('/login')}
+            accessibilityRole="button"
+            accessibilityLabel={account.profile ? `Account, signed in as ${account.profile.name}` : 'Sign in'}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
+            <View style={styles.rowIcon}>
+              <Icon name="person-circle-outline" size={19} color={colors.redDeep} />
+            </View>
+            <View style={styles.rowText}>
+              <Text style={styles.rowLabel}>{account.profile ? account.profile.name : 'Sign in'}</Text>
+              <Text style={styles.rowDetail}>
+                {account.profile
+                  ? `${account.profile.email} · stored on this device`
+                  : 'Optional profile, stored on this device only'}
+              </Text>
+            </View>
+            <Icon name="chevron-forward" size={18} color={colors.faint} />
+          </Pressable>
+        </View>
+
+        <View style={styles.disclaimer} accessibilityLabel="No data collected">
+          <Icon name="shield-checkmark-outline" size={18} color={colors.inkSoft} />
+          <View style={styles.rowText}>
+            <Text style={styles.disclaimerTitle}>No data collected</Text>
+            <Text style={styles.disclaimerBody}>
+              CineBox does not collect, track, sell or share your data. Your profile and My List stay on
+              this phone and are never uploaded.
+            </Text>
+          </View>
         </View>
 
         <Text style={styles.kicker}>Your library</Text>
@@ -180,6 +216,28 @@ const styles = StyleSheet.create({
   destructive: {
     color: colors.redDeep,
     flex: 1,
+  },
+  disclaimer: {
+    marginTop: 14,
+    flexDirection: 'row',
+    gap: 10,
+    padding: spacing.lg,
+    borderRadius: radii.lg,
+    backgroundColor: colors.paperRaised,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  disclaimerTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+    color: colors.ink,
+  },
+  disclaimerBody: {
+    marginTop: 3,
+    fontFamily: fonts.regular,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: colors.muted,
   },
   pressed: {
     backgroundColor: colors.paper,
