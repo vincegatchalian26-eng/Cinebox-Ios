@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { EpisodePreview } from '../../../components/episode-preview';
 import { Icon } from '../../../components/icon';
 import { PosterCard } from '../../../components/poster-card';
 import { ErrorMessage, SkeletonBlock } from '../../../components/ui';
@@ -21,8 +22,11 @@ import {
   getCatalogue,
   getDetails,
   getSeason,
+  getStream,
+  mediaUrl,
   relatedTo,
 } from '../../../lib/api';
+import { bestCandidate } from '../../../lib/stream';
 import { displayCertification } from '../../../lib/rating';
 import { formatRating, formatRuntime, formatYear, mediaLabel } from '../../../lib/format';
 import { useSaved } from '../../../lib/saved';
@@ -66,6 +70,36 @@ export default function TitleScreen() {
     async () => (isTv && details ? getSeason(mediaType, id, season) : []),
     [isTv, details, mediaType, id, season],
   );
+
+  const [previewEpisode, setPreviewEpisode] = useState<number | null>(null);
+  const previewCache = useRef<Record<string, string | undefined>>({});
+  const [, bumpPreview] = useState(0);
+
+  useEffect(() => {
+    if (previewEpisode == null || !isTv) return;
+    const key = `${season}-${previewEpisode}`;
+    if (key in previewCache.current) return;
+    let alive = true;
+    getStream('tv', id, season, previewEpisode)
+      .then((result) => {
+        const best = bestCandidate(result.candidates);
+        if (!alive) return;
+        previewCache.current[key] = best ? mediaUrl(best.url) : undefined;
+        bumpPreview((value) => value + 1);
+      })
+      .catch(() => {
+        if (!alive) return;
+        previewCache.current[key] = undefined;
+        bumpPreview((value) => value + 1);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [previewEpisode, season, id, isTv]);
+
+  useEffect(() => {
+    setPreviewEpisode(null);
+  }, [season]);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -319,28 +353,49 @@ export default function TitleScreen() {
               <Text style={styles.body}>No episodes are listed for this season yet.</Text>
             ) : (
               <View style={styles.episodeList}>
-                {episodesState.data.map((episode, index) => (
-                  <Pressable
-                    key={episode.id}
-                    onPress={() => openWatch(season, episode.id, episode.name)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Play season ${season} episode ${episode.id}`}
-                    style={({ pressed }) => [styles.episodeRow, pressed && styles.episodePressed]}
-                  >
-                    <Text style={styles.episodeNumber}>{String(index + 1).padStart(2, '0')}</Text>
-                    <View style={styles.episodeText}>
-                      <Text style={styles.episodeName} numberOfLines={1}>
-                        {episode.name}
-                      </Text>
-                      <Text style={styles.episodeMeta}>
-                        Season {season} · Episode {episode.id}
-                      </Text>
-                    </View>
-                    <View style={styles.episodePlay}>
-                      <Icon name="play" size={14} color={colors.white} />
-                    </View>
-                  </Pressable>
-                ))}
+                {episodesState.data.map((episode, index) => {
+                  const previewKey = `${season}-${episode.id}`;
+                  const previewing = previewEpisode === episode.id;
+                  const previewSource = previewing ? previewCache.current[previewKey] : undefined;
+                  return (
+                    <Pressable
+                      key={episode.id}
+                      onPress={() => openWatch(season, episode.id, episode.name)}
+                      onHoverIn={() => setPreviewEpisode(episode.id)}
+                      onHoverOut={() => setPreviewEpisode((current) => (current === episode.id ? null : current))}
+                      onLongPress={() => setPreviewEpisode(episode.id)}
+                      onPressOut={() => setPreviewEpisode((current) => (current === episode.id ? null : current))}
+                      delayLongPress={250}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Play season ${season} episode ${episode.id}`}
+                      style={({ pressed }) => [styles.episodeRow, pressed && styles.episodePressed]}
+                    >
+                      <View style={[styles.episodeThumb, previewing && styles.episodeThumbLive]}>
+                        <EpisodePreview source={previewSource} poster={backdrop} active={previewing} />
+                        {!previewing ? (
+                          <Text style={styles.episodeThumbNumber}>{String(index + 1).padStart(2, '0')}</Text>
+                        ) : null}
+                        {previewing ? (
+                          <View style={styles.previewBadge}>
+                            <View style={styles.previewDot} />
+                            <Text style={styles.previewBadgeText}>{previewSource ? 'Preview' : 'Loading'}</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <View style={styles.episodeText}>
+                        <Text style={styles.episodeName} numberOfLines={1}>
+                          {episode.name}
+                        </Text>
+                        <Text style={styles.episodeMeta}>
+                          Season {season} · Episode {episode.id}
+                        </Text>
+                      </View>
+                      <View style={styles.episodePlay}>
+                        <Icon name="play" size={14} color={colors.white} />
+                      </View>
+                    </Pressable>
+                  );
+                })}
               </View>
             )}
           </View>
@@ -758,8 +813,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   episodeRow: {
-    minHeight: 62,
-    paddingHorizontal: 14,
+    minHeight: 78,
+    paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: radii.md,
     flexDirection: 'row',
@@ -772,12 +827,52 @@ const styles = StyleSheet.create({
   episodePressed: {
     backgroundColor: colors.segmentTrack,
   },
-  episodeNumber: {
-    width: 26,
-    fontFamily: fonts.semibold,
-    fontSize: 13,
-    color: colors.muted,
+  episodeThumb: {
+    width: 104,
+    height: 58,
+    borderRadius: radii.sm,
+    overflow: 'hidden',
+    backgroundColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  episodeThumbLive: {
+    borderWidth: 2,
+    borderColor: colors.red,
+  },
+  episodeThumbNumber: {
+    position: 'absolute',
+    fontFamily: fonts.bold,
+    fontSize: 17,
+    color: colors.white,
     fontVariant: ['tabular-nums'],
+    textShadowColor: 'rgba(0,0,0,0.55)',
+    textShadowRadius: 6,
+  },
+  previewBadge: {
+    position: 'absolute',
+    left: 6,
+    bottom: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: radii.pill,
+    backgroundColor: 'rgba(7,7,7,0.72)',
+  },
+  previewDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.red,
+  },
+  previewBadgeText: {
+    fontFamily: fonts.semibold,
+    fontSize: 9.5,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: colors.white,
   },
   episodeText: {
     flex: 1,

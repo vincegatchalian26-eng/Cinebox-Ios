@@ -28,9 +28,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   name: {
-    fontFamily: fonts.serif,
-    color: colors.ink,
-    letterSpacing: -0.3,
+    fontFamily: fonts.bold,
+    color: colors.black,
+    letterSpacing: -0.6,
     paddingBottom: 2,
   },
   nameNight: {

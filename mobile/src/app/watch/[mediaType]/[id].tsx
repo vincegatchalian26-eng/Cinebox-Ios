@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
+import * as ExpoScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -41,6 +42,7 @@ import {
 } from '../../../lib/format';
 import { displayCertification } from '../../../lib/rating';
 import { useSaved } from '../../../lib/saved';
+import { qualityScore, rankCandidates } from '../../../lib/stream';
 import { cueAt, loadSubtitleCues, type SubtitleCue } from '../../../lib/subtitles';
 import { colors, fonts, radii, spacing } from '../../../lib/theme';
 import type { StreamCandidate } from '../../../lib/types';
@@ -48,31 +50,6 @@ import { useAsync } from '../../../lib/use-async';
 
 const SKIP_SECONDS = 15;
 const AUTO_FALLBACK_DELAY_MS = 700;
-const SERVER_RANK: Record<string, number> = { movienerds: 0, cineruv: 1, vidrift: 2 };
-
-function qualityScore(quality?: string | null): number {
-  if (!quality) return 0;
-  const value = quality.toLowerCase();
-  if (/2160|4k|uhd/.test(value)) return 2160;
-  if (/1440/.test(value)) return 1440;
-  if (/1080|fhd/.test(value)) return 1080;
-  if (/720|hd/.test(value)) return 720;
-  if (/480/.test(value)) return 480;
-  if (/360/.test(value)) return 360;
-  return 1;
-}
-
-function rankCandidates(candidates: StreamCandidate[]): StreamCandidate[] {
-  return candidates
-    .map((candidate, index) => ({ candidate, index }))
-    .sort(
-      (a, b) =>
-        qualityScore(b.candidate.quality) - qualityScore(a.candidate.quality) ||
-        (SERVER_RANK[a.candidate.server ?? ''] ?? 9) - (SERVER_RANK[b.candidate.server ?? ''] ?? 9) ||
-        a.index - b.index,
-    )
-    .map(({ candidate }) => candidate);
-}
 
 function qualityHeight(candidate: StreamCandidate): number {
   return qualityScore(candidate.quality ?? candidate.label);
@@ -257,6 +234,32 @@ export default function WatchScreen() {
     };
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      const orientation = typeof screen !== 'undefined'
+        ? (screen.orientation as unknown as { lock?: (value: string) => Promise<void>; unlock?: () => void } | undefined)
+        : undefined;
+      try {
+        if (fullscreen) orientation?.lock?.('landscape')?.catch?.(() => undefined);
+        else orientation?.unlock?.();
+      } catch {
+        // Orientation lock is unsupported in this browser; the page fullscreen still rotates with the device.
+      }
+      return;
+    }
+    ExpoScreenOrientation.lockAsync(
+      fullscreen
+        ? ExpoScreenOrientation.OrientationLock.LANDSCAPE
+        : ExpoScreenOrientation.OrientationLock.PORTRAIT_UP,
+    ).catch(() => undefined);
+  }, [fullscreen]);
+
+  useEffect(() => () => {
+    if (Platform.OS !== 'web') {
+      ExpoScreenOrientation.lockAsync(ExpoScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => undefined);
+    }
   }, []);
 
   useEffect(() => {
