@@ -1,0 +1,25 @@
+import { UPSTREAM_ORIGIN } from "./cinebox";
+
+function toLocalMediaUrl(rawUrl: string, baseUrl: string): string {
+  try {
+    const resolved = new URL(rawUrl, baseUrl);
+    if (resolved.protocol !== "https:" || resolved.origin !== UPSTREAM_ORIGIN) return rawUrl;
+    return `/api/cinebox/media?u=${encodeURIComponent(resolved.toString())}`;
+  } catch {
+    return rawUrl;
+  }
+}
+
+export function rewritePlaylist(playlist: string, baseUrl: string): string {
+  return playlist
+    .split(/\r?\n/)
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return "";
+      if (trimmed.startsWith("#")) {
+        return trimmed.replace(/URI="([^"]+)"/g, (_match, uri: string) => `URI="${toLocalMediaUrl(uri, baseUrl)}"`);
+      }
+      return toLocalMediaUrl(trimmed, baseUrl);
+    })
+    .join("\n");
+}

@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CineBox native app previews</title>
+<style>
+@font-face{font-family:"Inter Tight";src:url("fonts/inter-tight.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:block}
+@font-face{font-family:"Instrument Serif";src:url("fonts/InstrumentSerif-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Instrument Serif";src:url("fonts/InstrumentSerif-Italic.ttf") format("truetype");font-weight:400;font-style:italic;font-display:block}
+@font-face{font-family:"Roboto";src:url("fonts/Roboto-Variable.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+
+*{box-sizing:border-box;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+html,body{margin:0;padding:0}
+body{background:#CFC9BF;font-family:"Inter Tight",sans-serif;color:#171310}
+button{font:inherit;border:0;padding:0;background:none;color:inherit;cursor:default}
+img{display:block}
+.ic{width:24px;height:24px;display:block;flex:none}
+.serif{font-family:"Instrument Serif",Georgia,serif;font-weight:400;letter-spacing:-.012em}
+
+/* ---------- preview board ---------- */
+.board{display:flex;flex-direction:column;gap:48px;padding:48px;width:max-content}
+.sheet{width:max-content;padding:56px 56px 64px;display:flex;flex-direction:column;gap:34px;position:relative;overflow:hidden}
+.sheet.ios-sheet{background:#E9E3D8;color:#171310}
+.sheet.android-sheet{background:#141111;color:#F4EEEE}
+.sheet-head{display:flex;align-items:flex-end;justify-content:space-between;gap:60px}
+.sheet-kicker{font-size:11px;font-weight:680;letter-spacing:.18em;text-transform:uppercase;margin:0 0 12px}
+.ios-sheet .sheet-kicker{color:#B31B28}
+.android-sheet .sheet-kicker{color:#FFB3B5}
+.sheet-title{margin:0;font-size:58px;line-height:.94;letter-spacing:-.02em}
+.android-sheet .sheet-title{font-family:"Roboto",sans-serif;font-weight:700;font-size:50px;line-height:1.02;letter-spacing:-.025em}
+.sheet-sub{margin:14px 0 0;font-size:14.5px;line-height:1.45;max-width:560px}
+.ios-sheet .sheet-sub{color:#655C53}
+.android-sheet .sheet-sub{color:#B9AEAE}
+.sheet-spec{text-align:right;flex:none}
+.sheet-spec b{display:block;font-size:12px;font-weight:680;letter-spacing:.08em;text-transform:uppercase;margin-bottom:7px}
+.ios-sheet .sheet-spec b{color:#171310}
+.android-sheet .sheet-spec b{color:#F4EEEE}
+.sheet-spec span{display:block;font-size:12px;line-height:1.55}
+.ios-sheet .sheet-spec span{color:#6F665D}
+.android-sheet .sheet-spec span{color:#AFA3A3}
+.sheet-row{display:flex;gap:36px;align-items:flex-start}
+
+.phone{flex:none;width:max-content;padding:11px;border-radius:64px;background:linear-gradient(145deg,#3B3B3E 0%,#0B0B0C 32%,#1B1B1D 68%,#353538 100%);box-shadow:0 34px 60px -28px rgba(20,12,8,.55),0 4px 10px rgba(0,0,0,.2),inset 0 0 0 1px rgba(255,255,255,.16)}
+.phone.android{padding:9px;border-radius:52px}
+.phone .screen{position:relative;overflow:hidden;isolation:isolate}
+.phone.ios .screen{width:390px;height:844px;border-radius:53px}
+.phone.android .screen{width:412px;height:915px;border-radius:43px}
+@media (max-width:1600px){.board{padding:24px}.sheet{zoom:.8}}
+@media (max-width:1249px){.board{padding:16px}.sheet{zoom:.49}}
+@media (max-width:760px){.board{padding:8px;gap:20px}.sheet{zoom:.228}}
+@media (max-width:350px){.sheet{zoom:.2}}
+
+/* ---------- shared iOS ---------- */
+.ios{font-family:"Inter Tight",sans-serif;color:#171310;background:#F6F1E8}
+.ios .screen{background:#F6F1E8}
+.ios .screen.dark{background:#070707;color:#fff}
+.ios-status{position:absolute;top:0;left:0;right:0;height:54px;z-index:40;color:#171310}
+.ios-home .ios-status{position:relative}
+.ios.dark .ios-status{color:#fff}
+.ios-time{position:absolute;left:33px;top:16px;font-size:15px;font-weight:680;letter-spacing:.005em}
+.ios-island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:112px;height:33px;border-radius:20px;background:#09090A}
+.ios.dark .ios-island{box-shadow:inset 0 0 0 1px #1F1F20}
+.ios-status-icons{position:absolute;right:27px;top:19px;display:flex;align-items:center;gap:6px}
+.ios-sig{display:flex;align-items:flex-end;gap:1.6px;height:11px}
+.ios-sig i{width:3px;background:currentColor;border-radius:1px}
+.ios-sig i:nth-child(1){height:4px}.ios-sig i:nth-child(2){height:6px}.ios-sig i:nth-child(3){height:8px}.ios-sig i:nth-child(4){height:10.5px}
+.ios-wifi{width:16px;height:12px;display:block}
+.ios-batt{width:25px;height:12.5px;border:1.2px solid currentColor;border-radius:3.6px;padding:1.3px;position:relative;display:block}
+.ios-batt::after{content:"";position:absolute;right:-3.1px;top:3.2px;width:1.8px;height:4px;border-radius:0 1.5px 1.5px 0;background:currentColor;opacity:.55}
+.ios-batt b{display:block;height:100%;width:82%;background:currentColor;border-radius:2px}
+.home-indicator{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:rgba(23,19,16,.82);z-index:60}
+.ios.dark .home-indicator{background:rgba(255,255,255,.88)}
+.logo{display:block;flex:none}
+.logo svg{display:block;width:100%;height:100%}
+.logo .tile{fill:#E11D2E}
+.logo .frame{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.logo .sprocket{fill:#E11D2E}
+.logo .play{fill:#fff;stroke:#fff;stroke-width:2.2;stroke-linejoin:round}
+
+/* ---------- iOS home ---------- */
+.ios-nav{position:relative;z-index:20;height:46px;padding:0 20px;display:flex;align-items:center;justify-content:space-between}
+.ios-brand{display:flex;align-items:center;gap:9px}
+.ios-brand .logo{width:29px;height:29px}
+.ios-brand-name{font-size:24px;line-height:1;letter-spacing:-.01em;padding-bottom:2px}
+.ios-nav-actions{display:flex;align-items:center;gap:9px}
+.ios-glass-btn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.55);border:1px solid rgba(23,19,16,.1);box-shadow:0 2px 8px rgba(23,19,16,.05)}
+.ios-glass-btn .ic{width:19px;height:19px}
+.ios-avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#171310;color:#F6F1E8;font-size:12px;font-weight:680;letter-spacing:.02em;box-shadow:inset 0 0 0 2px rgba(255,255,255,.14)}
+.ios-home-main{padding:0 20px}
+.ios-home-title{margin:7px 0 0;font-size:43px;line-height:.92;letter-spacing:-.018em}
+.ios-home-title em{font-style:italic;color:#C2182A}
+.ios-feature{position:relative;height:286px;margin-top:14px;border-radius:26px;overflow:hidden;background:#1B1613;color:#fff;box-shadow:0 22px 38px -22px rgba(38,20,10,.55)}
+.ios-feature>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%}
+.ios-feature .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,6,5,.2) 0%,rgba(8,6,5,.02) 28%,rgba(8,6,5,.56) 58%,rgba(8,6,5,.93) 100%)}
+.ios-feat-top{position:absolute;top:14px;left:14px;right:14px;display:flex;align-items:center;justify-content:space-between}
+.ios-pick{display:inline-flex;align-items:center;gap:7px;height:29px;padding:0 12px;border-radius:15px;background:rgba(20,15,12,.46);border:1px solid rgba(255,255,255,.24);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:11px;font-weight:650;letter-spacing:.01em}
+.ios-pick i{width:6px;height:6px;border-radius:50%;background:#FF5A66;box-shadow:0 0 0 3px rgba(255,90,102,.22)}
+.ios-cert{height:25px;padding:0 8px;display:grid;place-items:center;border-radius:7px;background:rgba(20,15,12,.42);border:1px solid rgba(255,255,255,.24);backdrop-filter:blur(12px);font-size:10px;font-weight:680;letter-spacing:.06em}
+.ios-feat-bottom{position:absolute;left:18px;right:18px;bottom:17px}
+.ios-feat-eyebrow{margin:0;font-size:10.5px;font-weight:650;letter-spacing:.13em;text-transform:uppercase;color:#FFD9DB}
+.ios-feat-title{margin:5px 0 0;font-size:36px;line-height:.96;letter-spacing:-.012em;text-shadow:0 2px 18px rgba(0,0,0,.35)}
+.ios-feat-meta{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:12.5px;font-weight:520;color:rgba(255,255,255,.86)}
+.ios-feat-meta .ic{width:13px;height:13px;color:#FFCF7A}
+.ios-feat-meta i{width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.5)}
+.ios-feat-actions{display:flex;align-items:center;gap:9px;margin-top:13px}
+.ios-play{height:45px;padding:0 22px 0 18px;border-radius:23px;display:inline-flex;align-items:center;gap:8px;background:#D91F2C;color:#fff;font-size:14.5px;font-weight:680;letter-spacing:.005em;box-shadow:0 10px 22px -8px rgba(217,31,44,.75),inset 0 1px 0 rgba(255,255,255,.22)}
+.ios-play .ic{width:18px;height:18px}
+.ios-round-glass{width:45px;height:45px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.26);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff}
+.ios-round-glass .ic{width:20px;height:20px}
+.ios-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:18px}
+.ios-section-head h3{margin:0;font-size:23px;line-height:1.1;letter-spacing:-.008em}
+.ios-see{font-size:12.5px;font-weight:650;color:#C2182A;letter-spacing:.005em;flex:none}
+.ios-rail{display:flex;gap:12px;margin:11px -20px 0;padding:0 20px;-webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 34px),transparent 100%);mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 34px),transparent 100%)}
+.ios-card{width:126px;flex:none}
+.ios-poster{position:relative;width:126px;height:176px;border-radius:16px;overflow:hidden;background:#241E1B;box-shadow:0 14px 24px -16px rgba(30,18,10,.55),0 0 0 1px rgba(23,19,16,.06)}
+.ios-poster img{width:100%;height:100%;object-fit:cover}
+.ios-score{position:absolute;left:8px;bottom:8px;height:24px;padding:0 8px 0 6px;border-radius:12px;display:inline-flex;align-items:center;gap:4px;background:rgba(16,12,10,.66);backdrop-filter:blur(10px);color:#fff;font-size:11px;font-weight:650}
+.ios-score .ic{width:12px;height:12px;color:#FFCF7A}
+.ios-card-title{margin:8px 0 0;font-size:13px;line-height:1.2;font-weight:650;letter-spacing:-.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ios-card-meta{margin:2px 0 0;font-size:11px;line-height:1.25;color:#6E6459;font-weight:500}
+.ios-tabbar{position:absolute;left:18px;right:18px;bottom:23px;height:62px;border-radius:31px;z-index:50;display:flex;align-items:center;justify-content:space-around;padding:0 8px;background:rgba(251,248,243,.8);border:1px solid rgba(255,255,255,.78);box-shadow:0 16px 34px -12px rgba(34,23,12,.3),inset 0 1px 0 rgba(255,255,255,.85);backdrop-filter:blur(26px) saturate(1.5);-webkit-backdrop-filter:blur(26px) saturate(1.5)}
+.ios-tab{display:flex;flex-direction:column;align-items:center;gap:3px;width:66px;color:#7D746A;font-size:10px;font-weight:620;letter-spacing:.005em}
+.ios-tab .ic{width:22px;height:22px}
+.ios-tab.active{color:#D11D2B}
+
+/* ---------- iOS title ---------- */
+.ios-detail .title-backdrop{position:absolute;top:0;left:0;width:100%;height:328px;object-fit:cover;object-position:center 24%}
+.ios-detail .title-wash{position:absolute;top:0;left:0;right:0;height:400px;background:linear-gradient(180deg,rgba(12,9,7,.58) 0%,rgba(12,9,7,.12) 17%,rgba(12,9,7,0) 30%,rgba(246,241,232,.3) 48%,rgba(246,241,232,.94) 64%,#F6F1E8 78%)}
+.ios-detail .top-actions{position:absolute;top:60px;left:20px;right:20px;display:flex;align-items:center;justify-content:space-between;z-index:30}
+.ios-detail .top-actions .group{display:flex;gap:9px}
+.ios-detail .round-btn{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:rgba(250,246,240,.72);border:1px solid rgba(255,255,255,.62);box-shadow:0 6px 16px rgba(20,12,8,.16);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);color:#171310}
+.ios-detail .round-btn .ic{width:20px;height:20px}
+.ios-detail .poster{position:absolute;top:214px;left:20px;width:108px;height:162px;border-radius:15px;overflow:hidden;z-index:5;border:1px solid rgba(255,255,255,.55);box-shadow:0 22px 38px -16px rgba(22,12,6,.62),0 4px 10px rgba(22,12,6,.16);background:#211A16}
+.ios-detail .poster img{width:100%;height:100%;object-fit:cover}
+.ios-detail .title-info{position:absolute;top:218px;left:144px;right:18px;z-index:6}
+.ios-detail .eyebrow{margin:0;font-size:10.5px;font-weight:680;letter-spacing:.14em;text-transform:uppercase;color:#B71B2A}
+.ios-detail h1{margin:7px 0 0;font-size:35px;line-height:.95;letter-spacing:-.012em;color:#171310}
+.ios-detail .facts{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:11px;font-size:12px;font-weight:600;color:#4D443C}
+.ios-detail .facts .ic{width:13px;height:13px;color:#C58A1D}
+.ios-detail .facts i{width:3px;height:3px;border-radius:50%;background:#B7AB9F}
+.ios-detail .genres{margin:5px 0 0;font-size:11.5px;font-weight:520;color:#6E6459;line-height:1.35}
+.ios-detail .detail-actions{position:absolute;top:394px;left:20px;right:20px;display:flex;gap:10px;z-index:7}
+.ios-detail .detail-play{flex:1;height:52px;border-radius:26px;display:inline-flex;align-items:center;justify-content:center;gap:9px;background:#D91F2C;color:#fff;font-size:15px;font-weight:680;box-shadow:0 14px 26px -10px rgba(217,31,44,.7),inset 0 1px 0 rgba(255,255,255,.2)}
+.ios-detail .detail-play .ic{width:19px;height:19px}
+.ios-detail .detail-save{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#171310;color:#F6F1E8;box-shadow:0 12px 22px -12px rgba(23,19,16,.55)}
+.ios-detail .detail-save .ic{width:21px;height:21px}
+.ios-seg{position:absolute;top:468px;left:20px;width:350px;height:38px;border-radius:12px;background:rgba(23,19,16,.065);display:flex;padding:3px;z-index:7}
+.ios-seg span{flex:1;display:grid;place-items:center;border-radius:9px;font-size:12.5px;font-weight:620;color:#675D53}
+.ios-seg span.on{background:#FFFDF9;color:#171310;box-shadow:0 2px 7px rgba(23,19,16,.14),0 0 0 .5px rgba(23,19,16,.06)}
+.ios-detail .story{position:absolute;top:525px;left:20px;right:20px;margin:0;font-size:13.8px;line-height:1.5;letter-spacing:.001em;color:#3F3832;z-index:7}
+.ios-detail .divider{position:absolute;top:668px;left:20px;right:20px;height:1px;background:rgba(23,19,16,.1)}
+.ios-detail .cast-head{position:absolute;top:679px;left:20px;margin:0;font-size:23px;line-height:1.1;letter-spacing:-.008em}
+.ios-detail .cast-rail{position:absolute;top:716px;left:20px;display:flex;gap:16px}
+.ios-cast{width:64px;text-align:center}
+.ios-cast img{width:54px;height:54px;border-radius:50%;object-fit:cover;object-position:center 18%;margin:0 auto;border:1px solid rgba(23,19,16,.1);box-shadow:0 8px 16px -8px rgba(23,19,16,.35);background:#DCD2C4}
+.ios-cast b{display:block;margin-top:8px;font-size:11.5px;font-weight:650;letter-spacing:-.002em;line-height:1.2;white-space:nowrap}
+.ios-cast span{display:block;margin-top:2px;font-size:10px;font-weight:500;color:#6E6459;line-height:1.2;white-space:nowrap}
+
+/* ---------- iOS player ---------- */
+.ios-player{background:radial-gradient(120% 55% at 50% 106%,rgba(225,29,46,.14) 0%,rgba(7,7,7,0) 62%),#070707}
+.ios-player .top-bar{position:absolute;top:59px;left:20px;right:20px;height:42px;display:flex;align-items:center;justify-content:space-between;z-index:30}
+.ios-player .player-round{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.13);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#fff}
+.ios-player .player-round .ic{width:20px;height:20px}
+.ios-player .now-title{text-align:center;line-height:1.15}
+.ios-player .now-title b{display:block;font-size:13.5px;font-weight:650;letter-spacing:-.003em}
+.ios-player .now-title span{display:block;margin-top:2px;font-size:10.5px;font-weight:500;color:rgba(255,255,255,.55)}
+.ios-player .video{position:absolute;top:118px;left:16px;right:16px;height:201px;border-radius:24px;overflow:hidden;background:#16110F;box-shadow:0 24px 44px -20px rgba(0,0,0,.9),inset 0 0 0 1px rgba(255,255,255,.08)}
+.ios-player .video>img{width:100%;height:100%;object-fit:cover;object-position:center 32%}
+.ios-player .video-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,4,4,.3) 0%,rgba(5,4,4,0) 30%,rgba(5,4,4,.08) 56%,rgba(5,4,4,.78) 100%)}
+.ios-transport{position:absolute;top:68px;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:32px}
+.ios-skip{position:relative;width:46px;height:46px;display:grid;place-items:center;color:#fff}
+.ios-skip .ic{width:35px;height:35px}
+.ios-skip span{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:9.5px;font-weight:700;letter-spacing:.01em;margin-top:1.2px}
+.ios-pause{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:rgba(250,246,240,.9);color:#111;box-shadow:0 12px 24px rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.7)}
+.ios-pause .ic{width:24px;height:24px}
+.ios-scrub{position:absolute;left:14px;right:14px;bottom:11px}
+.ios-times{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:620;letter-spacing:.01em;color:rgba(255,255,255,.86);font-variant-numeric:tabular-nums}
+.ios-track{position:relative;height:4px;margin-top:7px;border-radius:2px;background:rgba(255,255,255,.25)}
+.ios-buffered{position:absolute;top:0;left:0;height:100%;width:64%;border-radius:2px;background:rgba(255,255,255,.36)}
+.ios-progress{position:absolute;top:0;left:0;height:100%;width:44%;border-radius:2px;background:#EE3A46}
+.ios-progress::after{content:"";position:absolute;right:-6px;top:50%;transform:translateY(-50%);width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+.ios-player .p-eyebrow{position:absolute;top:341px;left:20px;margin:0;font-size:10.5px;font-weight:680;letter-spacing:.14em;text-transform:uppercase;color:#FF7A84}
+.ios-player h1{position:absolute;top:356px;left:20px;right:20px;margin:0;font-size:35px;line-height:.98;letter-spacing:-.012em;color:#fff}
+.ios-player .p-facts{position:absolute;top:400px;left:20px;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:520;color:rgba(255,255,255,.62)}
+.ios-player .p-facts i{width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.35)}
+.ios-player .p-chips{position:absolute;top:430px;left:20px;display:flex;gap:8px}
+.ios-pill{height:36px;padding:0 14px;border-radius:18px;display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.13);color:rgba(255,255,255,.92);font-size:12.5px;font-weight:620;letter-spacing:.002em}
+.ios-pill .ic{width:16px;height:16px}
+.ios-player .p-overview{position:absolute;top:482px;left:20px;right:20px;margin:0;font-size:13px;line-height:1.48;letter-spacing:.001em;color:rgba(255,255,255,.64)}
+.ios-player .p-more-head{position:absolute;top:600px;left:20px;margin:0;font-size:23px;line-height:1.1;letter-spacing:-.008em;color:#fff}
+.ios-player .p-rail{position:absolute;top:637px;left:20px;right:20px;display:flex;gap:11px}
+.ios-pcard{width:106px;flex:none}
+.ios-pcard .pic{width:106px;height:138px;border-radius:13px;overflow:hidden;background:#1A1614;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+.ios-pcard .pic img{width:100%;height:100%;object-fit:cover}
+.ios-pcard b{display:block;margin-top:8px;font-size:12.5px;font-weight:620;letter-spacing:-.002em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}
+.ios-pcard span{display:block;margin-top:2px;font-size:10.5px;font-weight:500;color:rgba(255,255,255,.48)}
+
+/* ---------- shared Android (Material 3, dark) ---------- */
+.android{font-family:"Roboto",sans-serif;color:#F4EEEE;background:#0D0B0B}
+.android .screen{background:#0D0B0B}
+.and-status{position:relative;z-index:35;height:38px;padding:8px 24px 0;display:flex;align-items:center;justify-content:space-between;color:#F3EDED}
+.and-time{font-size:14px;font-weight:520;letter-spacing:.005em;line-height:1}
+.and-status-icons{display:flex;align-items:center;gap:6px}
+.and-wifi{width:16px;height:13px;display:block}
+.and-cell{width:15px;height:13px;display:block}
+.and-batt{position:relative;display:block;width:9px;height:14px;border:1.5px solid currentColor;border-radius:2.5px;padding:1.2px}
+.and-batt::before{content:"";position:absolute;left:50%;top:-3.4px;transform:translateX(-50%);width:4px;height:1.8px;border-radius:1.5px 1.5px 0 0;background:currentColor}
+.and-batt i{display:block;width:100%;height:72%;margin-top:2.2px;background:currentColor;border-radius:1px}
+.and-appbar{height:56px;padding:0 10px 0 20px;display:flex;align-items:center;justify-content:space-between}
+.and-brand{display:flex;align-items:center;gap:9px}
+.and-brand .logo{width:29px;height:29px}
+.and-brand-name{font-size:22px;font-weight:640;letter-spacing:-.015em;line-height:1;padding-bottom:2px}
+.and-appbar-actions{display:flex;align-items:center;gap:1px}
+.and-iconbtn{width:42px;height:42px;border-radius:21px;display:grid;place-items:center;color:#EDE5E5}
+.and-iconbtn .ic{width:23px;height:23px}
+.and-avatar{width:31px;height:31px;margin-left:5px;border-radius:50%;display:grid;place-items:center;background:#3A292A;color:#FFDAD8;font-size:12.5px;font-weight:600;letter-spacing:.01em}
+.and-gesture{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:108px;height:4px;border-radius:2px;background:rgba(255,255,255,.72);z-index:70}
+
+/* ---------- Android home ---------- */
+.and-home-main{padding:7px 16px 0}
+.and-kicker{margin:0 0 6px;font-size:10.5px;font-weight:640;letter-spacing:.16em;text-transform:uppercase;color:#FFB3B5}
+.and-home-title{margin:0;font-size:33px;line-height:1.12;font-weight:700;letter-spacing:-.022em;color:#F6F0F0}
+.and-filter{display:flex;gap:8px;margin:14px -16px 0 0;overflow:hidden}
+.and-chip{height:32px;padding:0 14px;flex:none;border-radius:8px;display:inline-flex;align-items:center;font-size:12.5px;font-weight:520;letter-spacing:.005em;color:#D6CACA;border:1px solid #463D3D;background:transparent}
+.and-chip.on{background:#5A2024;border-color:#5A2024;color:#FFDAD8;font-weight:560}
+.and-feature{position:relative;height:268px;margin-top:14px;border-radius:28px;overflow:hidden;background:#1A1411;color:#fff;box-shadow:0 26px 40px -26px rgba(0,0,0,.85)}
+.and-feature>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%}
+.and-feature .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,7,7,.2) 0%,rgba(9,7,7,.02) 25%,rgba(9,7,7,.44) 52%,rgba(9,7,7,.9) 82%,rgba(9,7,7,.98) 100%)}
+.and-feat-top{position:absolute;top:14px;left:14px;right:14px;display:flex;align-items:center;justify-content:space-between}
+.and-feat-pill{height:28px;padding:0 12px;border-radius:14px;display:inline-flex;align-items:center;gap:7px;background:rgba(11,9,9,.46);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-size:11px;font-weight:540;letter-spacing:.01em}
+.and-feat-pill i{width:6px;height:6px;border-radius:50%;background:#FF5A66}
+.and-feat-more{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(11,9,9,.38);backdrop-filter:blur(10px);color:#fff}
+.and-feat-more .ic{width:18px;height:18px}
+.and-feat-bottom{position:absolute;left:18px;right:18px;bottom:16px}
+.and-feat-eyebrow{margin:0;font-size:10.5px;font-weight:620;letter-spacing:.13em;text-transform:uppercase;color:#FFD1D4}
+.and-feat-title{margin:4px 0 0;font-size:27px;line-height:1.08;font-weight:700;letter-spacing:-.018em;text-shadow:0 2px 16px rgba(0,0,0,.35)}
+.and-feat-meta{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:12.5px;font-weight:500;color:rgba(255,255,255,.82)}
+.and-feat-meta .ic{width:14px;height:14px;color:#FFD08A}
+.and-feat-meta i{width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.45)}
+.and-feat-actions{display:flex;gap:9px;margin-top:12px}
+.and-btn-filled{height:44px;padding:0 20px;border-radius:22px;display:inline-flex;align-items:center;gap:8px;background:#E11D2E;color:#fff;font-size:14px;font-weight:600;letter-spacing:.005em;box-shadow:0 10px 22px -9px rgba(225,29,46,.8)}
+.and-btn-filled .ic{width:20px;height:20px}
+.and-btn-tonal{height:44px;padding:0 17px;border-radius:22px;display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.13);backdrop-filter:blur(12px);color:#FCF5F5;font-size:13.5px;font-weight:550}
+.and-btn-tonal .ic{width:19px;height:19px}
+.and-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:20px}
+.and-section-head h3{margin:0;font-size:20px;line-height:1.25;font-weight:700;letter-spacing:-.014em;color:#F5EFEF}
+.and-see{flex:none;font-size:12.5px;font-weight:600;color:#FFB3B5;letter-spacing:.005em}
+.and-rail{display:flex;gap:12px;margin:12px -16px 0 0;-webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 34px),transparent 100%);mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 34px),transparent 100%)}
+.and-card{width:136px;flex:none}
+.and-poster{position:relative;width:136px;height:196px;border-radius:18px;overflow:hidden;background:#211B19;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 16px 24px -18px rgba(0,0,0,.9)}
+.and-poster img{width:100%;height:100%;object-fit:cover}
+.and-score{position:absolute;left:8px;bottom:8px;height:24px;padding:0 8px 0 6px;border-radius:8px;display:inline-flex;align-items:center;gap:4px;background:rgba(11,9,9,.74);backdrop-filter:blur(10px);color:#fff;font-size:11.5px;font-weight:600}
+.and-score .ic{width:12px;height:12px;color:#FFD08A}
+.and-card-title{margin:8px 0 0;font-size:13.5px;line-height:1.2;font-weight:540;letter-spacing:-.003em;color:#F4EEEE;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.and-card-meta{margin:2px 0 0;font-size:11.5px;line-height:1.25;font-weight:450;color:#A99D9D}
+.and-nav{position:absolute;left:0;right:0;bottom:0;height:82px;z-index:50;background:#151212;border-top:1px solid rgba(255,255,255,.075);display:flex;padding:9px 8px 0;box-shadow:0 -14px 30px rgba(0,0,0,.35)}
+.and-nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;color:#C9BDBD;font-size:12px;font-weight:500;letter-spacing:.005em}
+.and-nav-ind{width:64px;height:32px;border-radius:16px;display:grid;place-items:center}
+.and-nav-item .ic{width:23px;height:23px}
+.and-nav-item.on{color:#FFB3B5;font-weight:600}
+.and-nav-item.on .and-nav-ind{background:#4A1B20}
+.and-nav-item.on .ic{color:#FFB3B5}
+
+/* ---------- Android title ---------- */
+.and-detail .backdrop{position:absolute;top:0;left:0;width:100%;height:360px;object-fit:cover;object-position:center 24%}
+.and-detail .wash{position:absolute;top:0;left:0;right:0;height:430px;background:linear-gradient(180deg,rgba(8,6,6,.68) 0%,rgba(8,6,6,.08) 20%,rgba(13,11,11,.12) 38%,rgba(13,11,11,.74) 55%,rgba(13,11,11,.96) 70%,#0D0B0B 84%)}
+.and-detail .and-status{position:absolute;top:0;left:0;right:0;z-index:40}
+.and-detail .topbar{position:absolute;top:40px;left:12px;right:12px;height:42px;display:flex;align-items:center;justify-content:space-between;z-index:40}
+.and-detail .topbar .group{display:flex;gap:6px}
+.and-detail .iconbtn-scrim{width:42px;height:42px;border-radius:21px;display:grid;place-items:center;background:rgba(13,11,11,.42);border:1px solid rgba(255,255,255,.11);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff}
+.and-detail .iconbtn-scrim .ic{width:22px;height:22px}
+.and-detail .info{position:absolute;top:248px;left:20px;right:20px;z-index:10}
+.and-detail .kicker{margin:0 0 7px;font-size:10.5px;font-weight:660;letter-spacing:.15em;text-transform:uppercase;color:#FFB3B5}
+.and-detail h1{margin:0;font-size:35px;line-height:1.06;font-weight:700;letter-spacing:-.022em;color:#F8F2F2;text-shadow:0 2px 16px rgba(0,0,0,.3)}
+.and-detail .facts{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:11px;font-size:12.8px;font-weight:500;color:#D5C9C9}
+.and-detail .facts .ic{width:15px;height:15px;color:#FFD08A}
+.and-detail .facts i{width:3px;height:3px;border-radius:50%;background:#8D8181}
+.and-detail .cert{height:20px;padding:0 6px;border-radius:4px;display:inline-grid;place-items:center;border:1px solid rgba(255,255,255,.3);font-size:10px;font-weight:600;letter-spacing:.03em;color:#EDE2E2}
+.and-detail .genres{position:absolute;top:374px;left:20px;display:flex;gap:8px;z-index:10}
+.and-detail .genre{height:32px;padding:0 13px;border-radius:8px;display:inline-flex;align-items:center;background:rgba(255,255,255,.045);border:1px solid #483E3E;color:#E1D5D5;font-size:12.5px;font-weight:500}
+.and-detail .actions{position:absolute;top:422px;left:16px;right:16px;display:flex;gap:10px;z-index:10}
+.and-detail .play{flex:1;height:54px;border-radius:27px;display:inline-flex;align-items:center;justify-content:center;gap:9px;background:#E11D2E;color:#fff;font-size:15px;font-weight:600;letter-spacing:.005em;box-shadow:0 14px 26px -12px rgba(225,29,46,.8),inset 0 1px 0 rgba(255,255,255,.16)}
+.and-detail .play .ic{width:23px;height:23px}
+.and-detail .save{height:54px;padding:0 20px;border-radius:27px;display:inline-flex;align-items:center;gap:8px;background:#2A2323;color:#F3E9E9;font-size:14px;font-weight:520;border:1px solid rgba(255,255,255,.06)}
+.and-detail .save .ic{width:21px;height:21px;color:#FFDAD8}
+.and-detail .story{position:absolute;top:508px;left:20px;right:20px;z-index:10}
+.and-detail h2{margin:0;font-size:20px;line-height:1.25;font-weight:700;letter-spacing:-.014em;color:#F6F0F0}
+.and-detail .story p{margin:8px 0 0;font-size:13.7px;line-height:1.52;font-weight:400;letter-spacing:.001em;color:#C6BABA}
+.and-detail .cast{position:absolute;top:686px;left:20px;right:20px;z-index:10}
+.and-detail .cast-rail{display:flex;gap:15px;margin-top:13px}
+.and-cast{width:70px;flex:none;text-align:center}
+.and-cast img{width:58px;height:58px;border-radius:50%;object-fit:cover;object-position:center 18%;margin:0 auto;background:#2A2323;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
+.and-cast b{display:block;margin-top:7px;font-size:12.5px;font-weight:520;line-height:1.2;color:#F1E9E9;white-space:nowrap}
+.and-cast span{display:block;margin-top:2px;font-size:10.5px;font-weight:400;line-height:1.2;color:#A99D9D;white-space:nowrap}
+.and-detail .more{position:absolute;top:842px;left:20px;right:20px;z-index:10}
+.and-detail .more-rail{display:flex;gap:12px;margin-top:12px}
+.and-more-card{width:118px;flex:none}
+.and-more-card .pic{width:118px;height:168px;border-radius:16px;overflow:hidden;background:#211B19;box-shadow:0 0 0 1px rgba(255,255,255,.06)}
+.and-more-card .pic img{width:100%;height:100%;object-fit:cover}
+.and-detail .bottom-fade{position:absolute;left:0;right:0;bottom:0;height:64px;z-index:20;background:linear-gradient(180deg,rgba(13,11,11,0),rgba(13,11,11,.92))}
+
+/* ---------- Android player ---------- */
+.and-player-screen{background:#070606}
+.and-player .video{position:absolute;top:0;left:0;right:0;height:238px;overflow:hidden;background:#100C0B}
+.and-player .video>img{width:100%;height:100%;object-fit:cover;object-position:center 30%}
+.and-player .video-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,5,5,.68) 0%,rgba(6,5,5,.1) 24%,rgba(6,5,5,.02) 48%,rgba(6,5,5,.42) 76%,rgba(6,5,5,.85) 100%)}
+.and-player .and-status{position:absolute;top:0;left:0;right:0;z-index:35}
+.and-player .p-topbar{position:absolute;top:37px;left:10px;right:12px;height:44px;display:flex;align-items:center;gap:6px;z-index:36}
+.and-player .p-topbtn{width:40px;height:40px;border-radius:20px;display:grid;place-items:center;color:#fff;background:rgba(10,8,8,.28);backdrop-filter:blur(8px)}
+.and-player .p-topbtn .ic{width:23px;height:23px}
+.and-player .p-title{flex:1;min-width:0;margin-left:5px;line-height:1.18}
+.and-player .p-title b{display:block;font-size:15px;font-weight:600;letter-spacing:-.005em;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.and-player .p-title span{display:block;margin-top:1px;font-size:11px;font-weight:400;color:rgba(255,255,255,.62)}
+.and-transport{position:absolute;top:91px;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:36px;z-index:34}
+.and-skip{position:relative;width:46px;height:46px;display:grid;place-items:center;color:#fff}
+.and-skip .ic{width:38px;height:38px}
+.and-skip span{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:10px;font-weight:700;margin-top:1.5px;letter-spacing:.01em}
+.and-pause{width:62px;height:62px;border-radius:31px;display:grid;place-items:center;background:rgba(255,255,255,.94);color:#0B0909;box-shadow:0 14px 28px rgba(0,0,0,.45)}
+.and-pause .ic{width:27px;height:27px}
+.and-player .p-scrub{position:absolute;top:181px;left:16px;right:16px;z-index:35}
+.and-track{position:relative;height:4px;border-radius:2px;background:rgba(255,255,255,.25)}
+.and-buffered{position:absolute;top:0;left:0;height:100%;width:68%;border-radius:2px;background:rgba(255,255,255,.38)}
+.and-progress{position:absolute;top:0;left:0;height:100%;width:46%;border-radius:2px;background:#FF4655}
+.and-progress::after{content:"";position:absolute;right:-7px;top:50%;transform:translateY(-50%);width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.and-player .p-times{display:flex;justify-content:space-between;margin-top:5px;font-size:10.5px;font-weight:500;letter-spacing:.01em;color:rgba(255,255,255,.86);font-variant-numeric:tabular-nums}
+.and-sheet{position:absolute;top:222px;left:0;right:0;bottom:0;z-index:38;background:#151212;border-radius:28px 28px 0 0;border-top:1px solid rgba(255,255,255,.09);box-shadow:0 -22px 46px rgba(0,0,0,.55);padding:0 20px}
+.and-handle{width:32px;height:4px;border-radius:2px;background:#5B5050;margin:10px auto 0}
+.and-sheet .kicker{margin:16px 0 0;font-size:10.5px;font-weight:650;letter-spacing:.15em;text-transform:uppercase;color:#FFB3B5}
+.and-sheet h1{margin:5px 0 0;font-size:27px;line-height:1.1;font-weight:700;letter-spacing:-.018em;color:#F8F2F2}
+.and-sheet .facts{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:12.5px;font-weight:450;color:#B8ACAC}
+.and-sheet .facts i{width:3px;height:3px;border-radius:50%;background:#726767}
+.and-sheet .actions{display:flex;gap:8px;margin-top:14px}
+.and-sheet .pill{height:36px;padding:0 15px;border-radius:18px;display:inline-flex;align-items:center;gap:7px;background:#292323;color:#F2E8E8;font-size:12.5px;font-weight:500;letter-spacing:.005em}
+.and-sheet .pill .ic{width:18px;height:18px;color:#FFDAD8}
+.and-sheet .about{margin-top:20px}
+.and-sheet h2{margin:0;font-size:17px;line-height:1.3;font-weight:700;letter-spacing:-.01em;color:#F5EFEF}
+.and-sheet .about p{margin:7px 0 0;font-size:13.5px;line-height:1.5;font-weight:400;letter-spacing:.001em;color:#C2B6B6}
+.and-sheet .more{margin-top:18px}
+.and-player-rail{display:flex;gap:12px;margin:12px -20px 0 0;-webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 24px),transparent 100%);mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 24px),transparent 100%)}
+.and-player-card{width:112px;flex:none}
+.and-player-card .pic{width:112px;height:158px;border-radius:15px;overflow:hidden;background:#211B19;box-shadow:0 0 0 1px rgba(255,255,255,.07)}
+.and-player-card .pic img{width:100%;height:100%;object-fit:cover}
+.and-player-card b{display:block;margin-top:8px;font-size:12.5px;font-weight:520;line-height:1.2;letter-spacing:-.002em;color:#F3EDED;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.and-player-card span{display:block;margin-top:2px;font-size:10.5px;font-weight:400;color:#A79B9B}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+  <defs>
+    <symbol id="s-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="s-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 10.7 12 4l8.2 6.7V20a1 1 0 0 1-1 1h-4.4v-6.2H9.2V21H4.8a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="s-bookmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4.5A1.5 1.5 0 0 1 8 3h8a1.5 1.5 0 0 1 1.5 1.5V21L12 17.3 6.5 21z"/></symbol>
+    <symbol id="s-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.7"/><path d="M4.8 20.2c.8-3.7 3.7-5.7 7.2-5.7s6.4 2 7.2 5.7"/></symbol>
+    <symbol id="s-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.4" height="6.4" rx="1.8"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.8"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.8"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.8"/></symbol>
+    <symbol id="s-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="s-pause" viewBox="0 0 24 24"><rect x="6.6" y="5" width="4" height="14" rx="1.3" fill="currentColor"/><rect x="13.4" y="5" width="4" height="14" rx="1.3" fill="currentColor"/></symbol>
+    <symbol id="s-star" viewBox="0 0 24 24"><path d="m12 3.6 2.6 5.3 5.9.85-4.25 4.14 1 5.86L12 16.95 6.75 19.75l1-5.86L3.5 9.75l5.9-.85z" fill="currentColor"/></symbol>
+    <symbol id="s-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5-7 7 7 7"/></symbol>
+    <symbol id="s-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15.5V4m0 0L8.3 7.7M12 4l3.7 3.7"/><path d="M5.5 12.5v6.8a1.2 1.2 0 0 0 1.2 1.2h10.6a1.2 1.2 0 0 0 1.2-1.2v-6.8"/></symbol>
+    <symbol id="s-airplay" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 17.5H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-1.2"/><path d="m12 14.2 5.2 7.3H6.8z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="s-rotate-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v4.8h4.8"/><path d="M4.7 9.8A8 8 0 1 1 6.9 17.9"/></symbol>
+    <symbol id="s-rotate-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v4.8h-4.8"/><path d="M19.3 9.8A8 8 0 1 0 17.1 17.9"/></symbol>
+    <symbol id="s-subtitles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M6.5 13h5M13.5 13h4M6.5 16h3M11.5 16h6"/></symbol>
+    <symbol id="s-ellipsis" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></symbol>
+    <symbol id="m-home" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2 12h3v8h6.2v-6h1.6v6H19v-8h3z"/></symbol>
+    <symbol id="m-search" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.8l-.3-.3a6.5 6.5 0 1 0-.7.7l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></symbol>
+    <symbol id="m-bookmark" viewBox="0 0 24 24" fill="currentColor"><path d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2z"/></symbol>
+    <symbol id="m-person" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-4.1 0-7.3 2.2-7.3 5.1V21h14.6v-1.9c0-2.9-3.2-5.1-7.3-5.1z"/></symbol>
+    <symbol id="m-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></symbol>
+    <symbol id="m-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.2" height="14" rx=".8"/><rect x="13.8" y="5" width="4.2" height="14" rx=".8"/></symbol>
+    <symbol id="m-star" viewBox="0 0 24 24" fill="currentColor"><path d="m12 17.27 6.18 3.73-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></symbol>
+    <symbol id="m-back" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z"/></symbol>
+    <symbol id="m-share" viewBox="0 0 24 24" fill="currentColor"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 1 0-3-3c0 .24.04.47.09.7L8.04 9.81A3 3 0 1 0 6 15c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65A2.92 2.92 0 1 0 18 16.08z"/></symbol>
+    <symbol id="m-cast" viewBox="0 0 24 24" fill="currentColor"><path d="M1 18v3h3a3 3 0 0 0-3-3zm0-4v2a5 5 0 0 1 5 5h2a7 7 0 0 0-7-7zm0-4v2a9 9 0 0 1 9 9h2A11 11 0 0 0 1 10zm20-7H3a2 2 0 0 0-2 2v3h2V5h18v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></symbol>
+    <symbol id="m-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></symbol>
+    <symbol id="m-bookmark-o" viewBox="0 0 24 24" fill="currentColor"><path d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2zm0 15-5-2.18L7 18V5h10v13z"/></symbol>
+  </defs>
+</svg>
+
+<div class="board">
+<!-- ================= iOS SHEET ================= -->
+<section class="sheet ios-sheet" id="sheet-ios">
+  <div class="sheet-head">
+    <div>
+      <p class="sheet-kicker">CineBox for iPhone</p>
+      <h2 class="sheet-title serif">The gallery, in hand.</h2>
+      <p class="sheet-sub">Warm paper, a serif display face and translucent chrome. Browsing feels like flipping through a printed film programme; playback is a quiet black room.</p>
+    </div>
+    <div class="sheet-spec"><b>iOS direction</b><span>Instrument Serif + Inter Tight<br>Glass tab bar · floating player · 390 × 844</span></div>
+  </div>
+  <div class="sheet-row">
+
+    <!-- iOS HOME -->
+    <div class="phone ios" id="ios-home-phone">
+      <div class="screen ios ios-home">
+        <div class="ios-status"><span class="ios-time">9:41</span><span class="ios-island"></span><span class="ios-status-icons"><span class="ios-sig"><i></i><i></i><i></i><i></i></span><svg class="ios-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.5 4.2a9.6 9.6 0 0 1 13 0"/><path d="M4.1 6.9a6 6 0 0 1 7.8 0"/><path d="M6.5 9.4a2.6 2.6 0 0 1 3 0"/><circle cx="8" cy="11" r=".9" fill="currentColor" stroke="none"/></svg><span class="ios-batt"><b></b></span></span></div>
+        <header class="ios-nav">
+          <div class="ios-brand">
+            <span class="logo"><svg viewBox="0 0 40 40"><rect class="tile" width="40" height="40" rx="11.5"/><g transform="translate(20 20) scale(1.25) translate(-20 -20)"><path class="frame" d="M27.94 13.84A9.2 9.2 0 1 0 27.94 26.16"/><rect class="sprocket" x="10.8" y="17.7" width="2.2" height="4.6" rx="1.1"/><path class="play" d="M17.5 16.4 25 20 17.5 23.6Z"/></g></svg></span>
+            <span class="ios-brand-name serif">CineBox</span>
+          </div>
+          <div class="ios-nav-actions">
+            <button class="ios-glass-btn" aria-label="Search"><svg class="ic"><use href="#s-search"/></svg></button>
+            <button class="ios-avatar" aria-label="Profile">J</button>
+          </div>
+        </header>
+        <main class="ios-home-main">
+          <h1 class="ios-home-title serif">Watch what<br><em>catches</em> you.</h1>
+          <article class="ios-feature">
+            <img src="assets/dune-backdrop.jpg" alt="Dune: Part Two">
+            <div class="shade"></div>
+            <div class="ios-feat-top"><span class="ios-pick"><i></i>Tonight's pick</span><span class="ios-cert">PG-13</span></div>
+            <div class="ios-feat-bottom">
+              <p class="ios-feat-eyebrow">Film · 2h 46m</p>
+              <h2 class="ios-feat-title serif">Dune: Part Two</h2>
+              <div class="ios-feat-meta"><svg class="ic"><use href="#s-star"/></svg>8.1<i></i>2024<i></i>Sci-fi, Adventure</div>
+              <div class="ios-feat-actions"><button class="ios-play"><svg class="ic"><use href="#s-play"/></svg>Play</button><button class="ios-round-glass" aria-label="Add to My List"><svg class="ic"><use href="#s-bookmark"/></svg></button></div>
+            </div>
+          </article>
+          <div class="ios-section-head"><h3 class="serif">Playing everywhere this week</h3><span class="ios-see">See all</span></div>
+          <div class="ios-rail">
+            <div class="ios-card"><div class="ios-poster"><img src="assets/poster-irandu.jpg" alt="Irandu Vaanam"><span class="ios-score"><svg class="ic"><use href="#s-star"/></svg>9.8</span></div><p class="ios-card-title">Irandu Vaanam</p><p class="ios-card-meta">2026 · Film</p></div>
+            <div class="ios-card"><div class="ios-poster"><img src="assets/poster-perfect-crown.jpg" alt="Perfect Crown"><span class="ios-score"><svg class="ic"><use href="#s-star"/></svg>8.9</span></div><p class="ios-card-title">Perfect Crown</p><p class="ios-card-meta">2026 · Series</p></div>
+            <div class="ios-card"><div class="ios-poster"><img src="assets/poster-hail-mary.jpg" alt="Project Hail Mary"><span class="ios-score"><svg class="ic"><use href="#s-star"/></svg>8.6</span></div><p class="ios-card-title">Project Hail Mary</p><p class="ios-card-meta">2026 · Film</p></div>
+            <div class="ios-card"><div class="ios-poster"><img src="assets/poster-wildwood.jpg" alt="Wildwood"><span class="ios-score"><svg class="ic"><use href="#s-star"/></svg>8.2</span></div><p class="ios-card-title">Wildwood</p><p class="ios-card-meta">2026 · Film</p></div>
+          </div>
+        </main>
+        <nav class="ios-tabbar">
+          <span class="ios-tab active"><svg class="ic"><use href="#s-home"/></svg><span>Home</span></span>
+          <span class="ios-tab"><svg class="ic"><use href="#s-search"/></svg><span>Search</span></span>
+          <span class="ios-tab"><svg class="ic"><use href="#s-bookmark"/></svg><span>My List</span></span>
+          <span class="ios-tab"><svg class="ic"><use href="#s-grid"/></svg><span>More</span></span>
+        </nav>
+        <div class="home-indicator"></div>
+      </div>
+    </div>
+
+    <!-- iOS TITLE -->
+    <div class="phone ios" id="ios-title-phone">
+      <div class="screen ios ios-detail">
+        <img class="title-backdrop" src="assets/dune-backdrop.jpg" alt="Dune: Part Two">
+        <div class="title-wash"></div>
+        <div class="ios-status"><span class="ios-time">9:41</span><span class="ios-island"></span><span class="ios-status-icons"><span class="ios-sig"><i></i><i></i><i></i><i></i></span><svg class="ios-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.5 4.2a9.6 9.6 0 0 1 13 0"/><path d="M4.1 6.9a6 6 0 0 1 7.8 0"/><path d="M6.5 9.4a2.6 2.6 0 0 1 3 0"/><circle cx="8" cy="11" r=".9" fill="currentColor" stroke="none"/></svg><span class="ios-batt"><b></b></span></span></div>
+        <div class="top-actions">
+          <button class="round-btn" aria-label="Back"><svg class="ic"><use href="#s-back"/></svg></button>
+          <div class="group"><button class="round-btn" aria-label="Share"><svg class="ic"><use href="#s-share"/></svg></button><button class="round-btn" aria-label="Add to My List"><svg class="ic"><use href="#s-bookmark"/></svg></button></div>
+        </div>
+        <div class="poster"><img src="assets/dune-poster.jpg" alt="Dune: Part Two poster"></div>
+        <div class="title-info">
+          <p class="eyebrow">Feature film</p>
+          <h1 class="serif">Dune: Part Two</h1>
+          <div class="facts"><svg class="ic"><use href="#s-star"/></svg>8.1<i></i>2024<i></i>2h 46m<i></i>PG-13</div>
+          <p class="genres">Science Fiction · Adventure</p>
+        </div>
+        <div class="detail-actions">
+          <button class="detail-play"><svg class="ic"><use href="#s-play"/></svg>Play film</button>
+          <button class="detail-save" aria-label="Add to My List"><svg class="ic"><use href="#s-bookmark"/></svg></button>
+        </div>
+        <div class="ios-seg"><span class="on">Story</span><span>Cast</span><span>More</span></div>
+        <p class="story">Follow the mythic journey of Paul Atreides as he unites with Chani and the Fremen while on a path of revenge against the conspirators who destroyed his family. Facing a choice between the love of his life and the fate of the known universe, Paul endeavors to prevent a terrible future only he can foresee.</p>
+        <div class="divider"></div>
+        <h2 class="cast-head serif">Top cast</h2>
+        <div class="cast-rail">
+          <div class="ios-cast"><img src="assets/actor-timothee.jpg" alt="Timothée Chalamet"><b>Timothée</b><span>Paul Atreides</span></div>
+          <div class="ios-cast"><img src="assets/actor-zendaya.jpg" alt="Zendaya"><b>Zendaya</b><span>Chani</span></div>
+          <div class="ios-cast"><img src="assets/actor-rebecca.jpg" alt="Rebecca Ferguson"><b>Rebecca</b><span>Lady Jessica</span></div>
+          <div class="ios-cast"><img src="assets/actor-javier.jpg" alt="Javier Bardem"><b>Javier</b><span>Stilgar</span></div>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+    </div>
+
+    <!-- iOS PLAYER -->
+    <div class="phone ios" id="ios-player-phone">
+      <div class="screen ios dark ios-player">
+        <div class="ios-status"><span class="ios-time">9:41</span><span class="ios-island"></span><span class="ios-status-icons"><span class="ios-sig"><i></i><i></i><i></i><i></i></span><svg class="ios-wifi" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.5 4.2a9.6 9.6 0 0 1 13 0"/><path d="M4.1 6.9a6 6 0 0 1 7.8 0"/><path d="M6.5 9.4a2.6 2.6 0 0 1 3 0"/><circle cx="8" cy="11" r=".9" fill="currentColor" stroke="none"/></svg><span class="ios-batt"><b></b></span></span></div>
+        <div class="top-bar">
+          <button class="player-round" aria-label="Back"><svg class="ic"><use href="#s-back"/></svg></button>
+          <div class="now-title"><b>Dune: Part Two</b><span>Now playing</span></div>
+          <button class="player-round" aria-label="AirPlay"><svg class="ic"><use href="#s-airplay"/></svg></button>
+        </div>
+        <div class="video">
+          <img src="assets/dune-backdrop.jpg" alt="Dune: Part Two playing">
+          <div class="video-shade"></div>
+          <div class="ios-transport">
+            <span class="ios-skip"><svg class="ic"><use href="#s-rotate-left"/></svg><span>15</span></span>
+            <span class="ios-pause"><svg class="ic"><use href="#s-pause"/></svg></span>
+            <span class="ios-skip"><svg class="ic"><use href="#s-rotate-right"/></svg><span>15</span></span>
+          </div>
+          <div class="ios-scrub">
+            <div class="ios-times"><span>1:12:24</span><span>-1:34:12</span></div>
+            <div class="ios-track"><div class="ios-buffered"></div><div class="ios-progress"></div></div>
+          </div>
+        </div>
+        <p class="p-eyebrow">Feature film · 2024</p>
+        <h1 class="serif">Dune: Part Two</h1>
+        <div class="p-facts"><span>2h 46m</span><i></i><span>PG-13</span><i></i><span>Science Fiction</span></div>
+        <div class="p-chips">
+          <span class="ios-pill"><svg class="ic"><use href="#s-bookmark"/></svg>My List</span>
+          <span class="ios-pill"><svg class="ic"><use href="#s-share"/></svg>Share</span>
+          <span class="ios-pill"><svg class="ic"><use href="#s-subtitles"/></svg>Subtitles</span>
+        </div>
+        <p class="p-overview">Follow the mythic journey of Paul Atreides as he unites with Chani and the Fremen while on a path of revenge against the conspirators who destroyed his family. Facing a choice between the love of his life and the fate of the known universe, Paul endeavors to prevent a terrible future only he can foresee.</p>
+        <h2 class="p-more-head serif">More like this</h2>
+        <div class="p-rail">
+          <div class="ios-pcard"><div class="pic"><img src="assets/poster-hail-mary.jpg" alt="Project Hail Mary"></div><b>Project Hail Mary</b><span>2026 · Film</span></div>
+          <div class="ios-pcard"><div class="pic"><img src="assets/poster-avatar-aang.jpg" alt="Avatar Aang"></div><b>Avatar Aang</b><span>2026 · Series</span></div>
+          <div class="ios-pcard"><div class="pic"><img src="assets/poster-wildwood.jpg" alt="Wildwood"></div><b>Wildwood</b><span>2026 · Film</span></div>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ================= ANDROID SHEET ================= -->
+<section class="sheet android-sheet" id="sheet-android">
+  <div class="sheet-head">
+    <div>
+      <p class="sheet-kicker">CineBox for Android</p>
+      <h2 class="sheet-title">The projection room.</h2>
+      <p class="sheet-sub">A dark, edge-to-edge Material 3 theatre. Tonal surfaces keep the posters glowing, red is reserved for play, and every control sits where a thumb expects it.</p>
+    </div>
+    <div class="sheet-spec"><b>Android direction</b><span>Roboto · Material 3 dark<br>Tonal bottom nav · bottom-sheet player · 412 × 915</span></div>
+  </div>
+  <div class="sheet-row">
+
+    <!-- ANDROID HOME -->
+    <div class="phone android" id="android-home-phone">
+      <div class="screen android and-home-screen">
+        <div class="and-status">
+          <span class="and-time">9:30</span>
+          <span class="and-status-icons">
+            <svg class="and-wifi" viewBox="0 0 16 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.3 4.7a10 10 0 0 1 13.4 0"/><path d="M3.8 7.4a6.3 6.3 0 0 1 8.4 0"/><path d="M6.3 10a2.6 2.6 0 0 1 3.4 0"/><circle cx="8" cy="12" r=".9" fill="currentColor" stroke="none"/></svg>
+            <svg class="and-cell" viewBox="0 0 15 13" fill="currentColor"><rect x="0" y="8.5" width="2.2" height="4.5" rx=".6"/><rect x="4.1" y="6" width="2.2" height="7" rx=".6"/><rect x="8.2" y="3.3" width="2.2" height="9.7" rx=".6"/><rect x="12.3" y=".5" width="2.2" height="12.5" rx=".6"/></svg>
+            <span class="and-batt"><i></i></span>
+          </span>
+        </div>
+        <header class="and-appbar">
+          <div class="and-brand">
+            <span class="logo"><svg viewBox="0 0 40 40"><rect class="tile" width="40" height="40" rx="11.5"/><g transform="translate(20 20) scale(1.25) translate(-20 -20)"><path class="frame" d="M27.94 13.84A9.2 9.2 0 1 0 27.94 26.16"/><rect class="sprocket" x="10.8" y="17.7" width="2.2" height="4.6" rx="1.1"/><path class="play" d="M17.5 16.4 25 20 17.5 23.6Z"/></g></svg></span>
+            <span class="and-brand-name">CineBox</span>
+          </div>
+          <div class="and-appbar-actions">
+            <button class="and-iconbtn" aria-label="Cast"><svg class="ic"><use href="#m-cast"/></svg></button>
+            <button class="and-iconbtn" aria-label="Search"><svg class="ic"><use href="#m-search"/></svg></button>
+            <button class="and-avatar" aria-label="Profile">J</button>
+          </div>
+        </header>
+        <main class="and-home-main">
+          <p class="and-kicker">CineBox · Tonight</p>
+          <h1 class="and-home-title">Watch what<br>catches you.</h1>
+          <div class="and-filter"><span class="and-chip on">All</span><span class="and-chip">Films</span><span class="and-chip">Series</span><span class="and-chip">Animation</span></div>
+          <article class="and-feature">
+            <img src="assets/dune-backdrop.jpg" alt="Dune: Part Two">
+            <div class="shade"></div>
+            <div class="and-feat-top"><span class="and-feat-pill"><i></i>Featured film</span><span class="and-feat-more"><svg class="ic"><use href="#m-more"/></svg></span></div>
+            <div class="and-feat-bottom">
+              <p class="and-feat-eyebrow">Film · 2024 · 2h 46m</p>
+              <h2 class="and-feat-title">Dune: Part Two</h2>
+              <div class="and-feat-meta"><svg class="ic"><use href="#m-star"/></svg>8.1<i></i>PG-13<i></i>Science Fiction</div>
+              <div class="and-feat-actions"><button class="and-btn-filled"><svg class="ic"><use href="#m-play"/></svg>Play</button><button class="and-btn-tonal"><svg class="ic"><use href="#m-bookmark-o"/></svg>My list</button></div>
+            </div>
+          </article>
+          <div class="and-section-head"><h3>Playing everywhere this week</h3><span class="and-see">See all</span></div>
+          <div class="and-rail">
+            <div class="and-card"><div class="and-poster"><img src="assets/poster-irandu.jpg" alt="Irandu Vaanam"><span class="and-score"><svg class="ic"><use href="#m-star"/></svg>9.8</span></div><p class="and-card-title">Irandu Vaanam</p><p class="and-card-meta">2026 · Film</p></div>
+            <div class="and-card"><div class="and-poster"><img src="assets/poster-perfect-crown.jpg" alt="Perfect Crown"><span class="and-score"><svg class="ic"><use href="#m-star"/></svg>8.9</span></div><p class="and-card-title">Perfect Crown</p><p class="and-card-meta">2026 · Series</p></div>
+            <div class="and-card"><div class="and-poster"><img src="assets/poster-hail-mary.jpg" alt="Project Hail Mary"><span class="and-score"><svg class="ic"><use href="#m-star"/></svg>8.6</span></div><p class="and-card-title">Project Hail Mary</p><p class="and-card-meta">2026 · Film</p></div>
+            <div class="and-card"><div class="and-poster"><img src="assets/poster-wildwood.jpg" alt="Wildwood"><span class="and-score"><svg class="ic"><use href="#m-star"/></svg>8.2</span></div><p class="and-card-title">Wildwood</p><p class="and-card-meta">2026 · Film</p></div>
+          </div>
+        </main>
+        <nav class="and-nav">
+          <span class="and-nav-item on"><span class="and-nav-ind"><svg class="ic"><use href="#m-home"/></svg></span><span>Home</span></span>
+          <span class="and-nav-item"><span class="and-nav-ind"><svg class="ic"><use href="#m-search"/></svg></span><span>Search</span></span>
+          <span class="and-nav-item"><span class="and-nav-ind"><svg class="ic"><use href="#m-bookmark"/></svg></span><span>My List</span></span>
+          <span class="and-nav-item"><span class="and-nav-ind"><svg class="ic"><use href="#m-person"/></svg></span><span>Profile</span></span>
+        </nav>
+        <div class="and-gesture"></div>
+      </div>
+    </div>
+
+    <!-- ANDROID TITLE -->
+    <div class="phone android" id="android-title-phone">
+      <div class="screen android and-detail">
+        <img class="backdrop" src="assets/dune-backdrop.jpg" alt="Dune: Part Two">
+        <div class="wash"></div>
+        <div class="and-status">
+          <span class="and-time">9:30</span>
+          <span class="and-status-icons">
+            <svg class="and-wifi" viewBox="0 0 16 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.3 4.7a10 10 0 0 1 13.4 0"/><path d="M3.8 7.4a6.3 6.3 0 0 1 8.4 0"/><path d="M6.3 10a2.6 2.6 0 0 1 3.4 0"/><circle cx="8" cy="12" r=".9" fill="currentColor" stroke="none"/></svg>
+            <svg class="and-cell" viewBox="0 0 15 13" fill="currentColor"><rect x="0" y="8.5" width="2.2" height="4.5" rx=".6"/><rect x="4.1" y="6" width="2.2" height="7" rx=".6"/><rect x="8.2" y="3.3" width="2.2" height="9.7" rx=".6"/><rect x="12.3" y=".5" width="2.2" height="12.5" rx=".6"/></svg>
+            <span class="and-batt"><i></i></span>
+          </span>
+        </div>
+        <div class="topbar">
+          <span class="iconbtn-scrim"><svg class="ic"><use href="#m-back"/></svg></span>
+          <span class="group"><span class="iconbtn-scrim"><svg class="ic"><use href="#m-share"/></svg></span><span class="iconbtn-scrim"><svg class="ic"><use href="#m-bookmark-o"/></svg></span></span>
+        </div>
+        <div class="info">
+          <p class="kicker">Feature film</p>
+          <h1>Dune: Part Two</h1>
+          <div class="facts"><svg class="ic"><use href="#m-star"/></svg><span>8.1</span><i></i><span>2024</span><i></i><span>2h 46m</span><i></i><span class="cert">PG-13</span></div>
+        </div>
+        <div class="genres"><span class="genre">Science Fiction</span><span class="genre">Adventure</span></div>
+        <div class="actions"><button class="play"><svg class="ic"><use href="#m-play"/></svg>Play film</button><button class="save"><svg class="ic"><use href="#m-bookmark-o"/></svg>My list</button></div>
+        <div class="story">
+          <h2>Story</h2>
+          <p>Follow the mythic journey of Paul Atreides as he unites with Chani and the Fremen while on a path of revenge against the conspirators who destroyed his family. Facing a choice between the love of his life and the fate of the known universe, Paul endeavors to prevent a terrible future only he can foresee.</p>
+        </div>
+        <div class="cast">
+          <h2>Top cast</h2>
+          <div class="cast-rail">
+            <div class="and-cast"><img src="assets/actor-timothee.jpg" alt="Timothée Chalamet"><b>Timothée</b><span>Paul Atreides</span></div>
+            <div class="and-cast"><img src="assets/actor-zendaya.jpg" alt="Zendaya"><b>Zendaya</b><span>Chani</span></div>
+            <div class="and-cast"><img src="assets/actor-rebecca.jpg" alt="Rebecca Ferguson"><b>Rebecca</b><span>Lady Jessica</span></div>
+            <div class="and-cast"><img src="assets/actor-javier.jpg" alt="Javier Bardem"><b>Javier</b><span>Stilgar</span></div>
+          </div>
+        </div>
+        <div class="more">
+          <h2>More like this</h2>
+          <div class="more-rail">
+            <div class="and-more-card"><div class="pic"><img src="assets/poster-hail-mary.jpg" alt="Project Hail Mary"></div></div>
+            <div class="and-more-card"><div class="pic"><img src="assets/poster-avatar-aang.jpg" alt="Avatar Aang"></div></div>
+            <div class="and-more-card"><div class="pic"><img src="assets/poster-wildwood.jpg" alt="Wildwood"></div></div>
+          </div>
+        </div>
+        <div class="bottom-fade"></div>
+        <div class="and-gesture"></div>
+      </div>
+    </div>
+
+    <!-- ANDROID PLAYER -->
+    <div class="phone android" id="android-player-phone">
+      <div class="screen android and-player and-player-screen">
+        <div class="video">
+          <img src="assets/dune-backdrop.jpg" alt="Dune: Part Two playing">
+          <div class="video-shade"></div>
+        </div>
+        <div class="and-status">
+          <span class="and-time">9:30</span>
+          <span class="and-status-icons">
+            <svg class="and-wifi" viewBox="0 0 16 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.3 4.7a10 10 0 0 1 13.4 0"/><path d="M3.8 7.4a6.3 6.3 0 0 1 8.4 0"/><path d="M6.3 10a2.6 2.6 0 0 1 3.4 0"/><circle cx="8" cy="12" r=".9" fill="currentColor" stroke="none"/></svg>
+            <svg class="and-cell" viewBox="0 0 15 13" fill="currentColor"><rect x="0" y="8.5" width="2.2" height="4.5" rx=".6"/><rect x="4.1" y="6" width="2.2" height="7" rx=".6"/><rect x="8.2" y="3.3" width="2.2" height="9.7" rx=".6"/><rect x="12.3" y=".5" width="2.2" height="12.5" rx=".6"/></svg>
+            <span class="and-batt"><i></i></span>
+          </span>
+        </div>
+        <div class="p-topbar">
+          <span class="p-topbtn"><svg class="ic"><use href="#m-back"/></svg></span>
+          <div class="p-title"><b>Dune: Part Two</b><span>Now playing · HD</span></div>
+          <span class="p-topbtn"><svg class="ic"><use href="#m-cast"/></svg></span>
+          <span class="p-topbtn"><svg class="ic"><use href="#m-more"/></svg></span>
+        </div>
+        <div class="and-transport">
+          <span class="and-skip"><svg class="ic"><use href="#s-rotate-left"/></svg><span>15</span></span>
+          <span class="and-pause"><svg class="ic"><use href="#m-pause"/></svg></span>
+          <span class="and-skip"><svg class="ic"><use href="#s-rotate-right"/></svg><span>15</span></span>
+        </div>
+        <div class="p-scrub">
+          <div class="and-track"><div class="and-buffered"></div><div class="and-progress"></div></div>
+          <div class="p-times"><span>1:12:24</span><span>-1:34:12</span></div>
+        </div>
+        <div class="and-sheet">
+          <div class="and-handle"></div>
+          <p class="kicker">Now playing</p>
+          <h1>Dune: Part Two</h1>
+          <div class="facts"><span>2024</span><i></i><span>2h 46m</span><i></i><span>PG-13</span><i></i><span>Science Fiction</span></div>
+          <div class="actions">
+            <span class="pill"><svg class="ic"><use href="#m-bookmark-o"/></svg>My list</span>
+            <span class="pill"><svg class="ic"><use href="#m-share"/></svg>Share</span>
+            <span class="pill"><svg class="ic"><use href="#s-subtitles"/></svg>Subtitles</span>
+          </div>
+          <div class="about">
+            <h2>About this film</h2>
+            <p>Follow the mythic journey of Paul Atreides as he unites with Chani and the Fremen while on a path of revenge against the conspirators who destroyed his family. Facing a choice between the love of his life and the fate of the known universe, Paul endeavors to prevent a terrible future only he can foresee.</p>
+          </div>
+          <div class="more">
+            <h2>More like this</h2>
+            <div class="and-player-rail">
+              <div class="and-player-card"><div class="pic"><img src="assets/poster-hail-mary.jpg" alt="Project Hail Mary"></div><b>Project Hail Mary</b><span>2026 · Film</span></div>
+              <div class="and-player-card"><div class="pic"><img src="assets/poster-avatar-aang.jpg" alt="Avatar Aang"></div><b>Avatar Aang</b><span>2026 · Series</span></div>
+              <div class="and-player-card"><div class="pic"><img src="assets/poster-wildwood.jpg" alt="Wildwood"></div><b>Wildwood</b><span>2026 · Film</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="and-gesture"></div>
+      </div>
+    </div>
+
+  </div>
+</section>
+</div>
+</body>
+</html>

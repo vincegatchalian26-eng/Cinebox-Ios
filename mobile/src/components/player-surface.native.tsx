@@ -1,0 +1,65 @@
+import { useEvent, useEventListener } from 'expo';
+import { VideoView, useVideoPlayer } from 'expo-video';
+import { forwardRef, useEffect, useImperativeHandle, useRef, type ComponentProps } from 'react';
+import { StyleSheet } from 'react-native';
+
+import type { PlayerHandle, PlayerStatus, PlayerSurfaceProps } from './player-types';
+
+type VideoPlayerInstance = NonNullable<ComponentProps<typeof VideoView>['player']>;
+
+export const PlayerSurface = forwardRef<PlayerHandle, PlayerSurfaceProps>(function PlayerSurface(
+  { source, onPlayingChange, onTimeUpdate, onStatus },
+  ref,
+) {
+  const callbacks = useRef({ onPlayingChange, onTimeUpdate, onStatus });
+  callbacks.current = { onPlayingChange, onTimeUpdate, onStatus };
+
+  const player = useVideoPlayer(source, (instance) => {
+    instance.timeUpdateEventInterval = 0.5;
+    instance.play();
+  }) as unknown as VideoPlayerInstance;
+
+  const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
+  const { status } = useEvent(player, 'statusChange', { status: player.status });
+
+  useEventListener(player, 'timeUpdate', (payload) => {
+    const duration = Number.isFinite(player.duration) ? player.duration : 0;
+    callbacks.current.onTimeUpdate(payload.currentTime ?? 0, duration, payload.bufferedPosition ?? 0);
+  });
+
+  useEffect(() => {
+    callbacks.current.onPlayingChange(isPlaying);
+  }, [isPlaying]);
+
+  useEffect(() => {
+    const mapped: PlayerStatus =
+      status === 'readyToPlay' ? 'ready' : status === 'error' ? 'error' : 'loading';
+    callbacks.current.onStatus(mapped);
+  }, [status]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      toggle: () => {
+        if (player.playing) player.pause();
+        else player.play();
+      },
+      seekBy: (seconds: number) => {
+        player.seekBy(seconds);
+      },
+      seekTo: (seconds: number) => {
+        player.currentTime = seconds;
+      },
+    }),
+    [player],
+  );
+
+  return (
+    <VideoView
+      player={player}
+      style={StyleSheet.absoluteFill}
+      contentFit="cover"
+      nativeControls={false}
+    />
+  );
+});

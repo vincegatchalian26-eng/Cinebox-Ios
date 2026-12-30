@@ -1,0 +1,194 @@
+import Constants from 'expo-constants';
+import { router, type Href } from 'expo-router';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { TAB_BAR_CLEARANCE } from '../../components/glass-tab-bar';
+import { Icon, type IconName } from '../../components/icon';
+import { useSaved } from '../../lib/saved';
+import { colors, fonts, radii, spacing } from '../../lib/theme';
+
+const BROWSE_ROWS: { kind: 'movie' | 'tv' | 'animation'; label: string; detail: string; icon: IconName }[] = [
+  { kind: 'movie', label: 'Films', detail: 'Feature films, poster by poster', icon: 'film-outline' },
+  { kind: 'tv', label: 'Series', detail: 'Long-form shows and their episodes', icon: 'tv-outline' },
+  { kind: 'animation', label: 'Animation', detail: 'Animated films and series', icon: 'sparkles-outline' },
+];
+
+export default function MoreScreen() {
+  const insets = useSafeAreaInsets();
+  const saved = useSaved();
+  const version = Constants.expoConfig?.version ?? '1.0.0';
+
+  const confirmClear = () => {
+    if (!saved.items.length) return;
+    const clear = () => saved.clearSaved();
+    if (Platform.OS === 'web') {
+      const webConfirm = (globalThis as { confirm?: (message: string) => boolean }).confirm;
+      if (!webConfirm || webConfirm(`Clear all ${saved.items.length} titles from My List?`)) clear();
+      return;
+    }
+    Alert.alert('Clear My List?', `This removes all ${saved.items.length} saved titles from this device.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Clear', style: 'destructive', onPress: clear },
+    ]);
+  };
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingTop: insets.top + 14,
+          paddingBottom: TAB_BAR_CLEARANCE + insets.bottom,
+          paddingHorizontal: spacing.xl,
+        }}
+      >
+        <Text style={styles.heading} accessibilityRole="header">
+          More
+        </Text>
+
+        <Text style={styles.kicker}>Browse</Text>
+        <View style={styles.card}>
+          {BROWSE_ROWS.map((row, index) => (
+            <Pressable
+              key={row.kind}
+              onPress={() => router.push({ pathname: '/browse', params: { kind: row.kind } } as Href)}
+              accessibilityRole="button"
+              accessibilityLabel={row.label}
+              style={({ pressed }) => [styles.row, index > 0 && styles.rowDivider, pressed && styles.pressed]}
+            >
+              <View style={styles.rowIcon}>
+                <Icon name={row.icon} size={19} color={colors.redDeep} />
+              </View>
+              <View style={styles.rowText}>
+                <Text style={styles.rowLabel}>{row.label}</Text>
+                <Text style={styles.rowDetail}>{row.detail}</Text>
+              </View>
+              <Icon name="chevron-forward" size={18} color={colors.faint} />
+            </Pressable>
+          ))}
+        </View>
+
+        <Text style={styles.kicker}>Your library</Text>
+        <View style={styles.card}>
+          <Pressable
+            onPress={() => router.navigate('/my-list')}
+            accessibilityRole="button"
+            accessibilityLabel={`My List, ${saved.items.length} saved`}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
+            <View style={styles.rowIcon}>
+              <Icon name="bookmark-outline" size={19} color={colors.redDeep} />
+            </View>
+            <View style={styles.rowText}>
+              <Text style={styles.rowLabel}>My List</Text>
+              <Text style={styles.rowDetail}>
+                {saved.ready
+                  ? `${saved.items.length} ${saved.items.length === 1 ? 'title' : 'titles'} saved on this device`
+                  : 'Loading your saved titles…'}
+              </Text>
+            </View>
+            <Icon name="chevron-forward" size={18} color={colors.faint} />
+          </Pressable>
+          {saved.ready && saved.items.length > 0 ? (
+            <>
+              <View style={styles.rowDivider} />
+              <Pressable
+                onPress={confirmClear}
+                accessibilityRole="button"
+                accessibilityLabel="Clear My List"
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              >
+                <View style={styles.rowIcon}>
+                  <Icon name="trash-outline" size={19} color={colors.redDeep} />
+                </View>
+                <Text style={[styles.rowLabel, styles.destructive]}>Clear My List</Text>
+              </Pressable>
+            </>
+          ) : null}
+        </View>
+
+        <Text style={styles.footnote}>CineBox {version} · iPhone edition</Text>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.paper,
+  },
+  heading: {
+    fontFamily: fonts.serif,
+    fontSize: 38,
+    lineHeight: 40,
+    letterSpacing: -0.5,
+    color: colors.ink,
+  },
+  kicker: {
+    marginTop: 24,
+    marginBottom: 10,
+    marginLeft: 4,
+    fontFamily: fonts.semibold,
+    fontSize: 11,
+    letterSpacing: 1.3,
+    color: colors.muted,
+    textTransform: 'uppercase',
+  },
+  card: {
+    borderRadius: radii.lg,
+    backgroundColor: colors.paperRaised,
+    borderWidth: 1,
+    borderColor: colors.line,
+    overflow: 'hidden',
+  },
+  row: {
+    minHeight: 62,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  rowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+  },
+  rowIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.paper,
+  },
+  rowText: {
+    flex: 1,
+  },
+  rowLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: 15,
+    color: colors.ink,
+  },
+  rowDetail: {
+    marginTop: 1,
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    color: colors.muted,
+  },
+  destructive: {
+    color: colors.redDeep,
+    flex: 1,
+  },
+  pressed: {
+    backgroundColor: colors.paper,
+  },
+  footnote: {
+    marginTop: 26,
+    textAlign: 'center',
+    fontFamily: fonts.medium,
+    fontSize: 12,
+    color: colors.faint,
+  },
+});
