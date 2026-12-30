@@ -5,7 +5,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -131,6 +133,7 @@ export default function WatchScreen() {
   const [buffered, setBuffered] = useState(0);
   const [trackWidth, setTrackWidth] = useState(0);
   const [controlsVisible, setControlsVisible] = useState(true);
+  const [fullscreen, setFullscreen] = useState(false);
   const [nextEpisode, setNextEpisode] = useState<{ season: number; episode: number; name?: string } | null>(
     null,
   );
@@ -247,6 +250,50 @@ export default function WatchScreen() {
     });
   };
 
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onChange = () => {
+      if (!document.fullscreenElement) setFullscreen(false);
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!fullscreen || Platform.OS === 'web') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setFullscreen(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [fullscreen]);
+
+  const toggleFullscreen = () => {
+    if (fullscreen) {
+      if (Platform.OS === 'web' && document.fullscreenElement) {
+        document.exitFullscreen().catch(() => undefined);
+      }
+      setFullscreen(false);
+      return;
+    }
+    if (Platform.OS === 'web') {
+      const root = document.documentElement as HTMLElement & {
+        webkitRequestFullscreen?: () => void;
+      };
+      try {
+        if (typeof root.requestFullscreen === 'function') {
+          root.requestFullscreen().catch(() => undefined);
+        } else {
+          root.webkitRequestFullscreen?.();
+        }
+      } catch {
+        // Browser refused page fullscreen; the in-app fill still applies.
+      }
+    }
+    setControlsVisible(true);
+    setFullscreen(true);
+  };
+
   const goBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/');
@@ -306,27 +353,29 @@ export default function WatchScreen() {
   const qualityLabel = preferredHeight ? `Quality, ${preferredHeight}p` : 'Quality, auto';
 
   return (
-    <View style={styles.screen}>
-      <StatusBar style="dark" />
-      <View style={[styles.topBar, { paddingTop: insets.top + 6 }]}>
-        <Pressable
-          onPress={goBack}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          style={({ pressed }) => [styles.roundButton, pressed && styles.pressed]}
-        >
-          <Icon name="chevron-back" size={22} color={colors.ink} />
-        </Pressable>
-        <View style={styles.topCenter}>
-          <Text style={styles.topTitle} numberOfLines={1}>
-            {displayTitle}
-          </Text>
-          <Text style={styles.topSubtitle} numberOfLines={1}>
-            {subtitle}
-          </Text>
+    <View style={[styles.screen, fullscreen && styles.screenFullscreen]}>
+      <StatusBar hidden={fullscreen} style="dark" />
+      {!fullscreen ? (
+        <View style={[styles.topBar, { paddingTop: insets.top + 6 }]}>
+          <Pressable
+            onPress={goBack}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            style={({ pressed }) => [styles.roundButton, pressed && styles.pressed]}
+          >
+            <Icon name="chevron-back" size={22} color={colors.ink} />
+          </Pressable>
+          <View style={styles.topCenter}>
+            <Text style={styles.topTitle} numberOfLines={1}>
+              {displayTitle}
+            </Text>
+            <Text style={styles.topSubtitle} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          </View>
+          <View style={styles.topSpacer} />
         </View>
-        <View style={styles.topSpacer} />
-      </View>
+      ) : null}
 
       {loading ? (
         <View style={styles.loadingArea}>
@@ -342,9 +391,13 @@ export default function WatchScreen() {
       ) : (
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: insets.bottom + 44 }}
+          scrollEnabled={!fullscreen}
+          style={fullscreen ? styles.fullscreenScroll : undefined}
+          contentContainerStyle={
+            fullscreen ? styles.fullscreenContent : { paddingBottom: insets.bottom + 44 }
+          }
         >
-          <View style={styles.videoFrame}>
+          <View style={fullscreen ? styles.videoFrameFullscreen : styles.videoFrame}>
             <PlayerSurface
               key={source}
               ref={playerRef}
@@ -497,13 +550,17 @@ export default function WatchScreen() {
                             />
                           </Pressable>
                           <Pressable
-                            onPress={() => playerRef.current?.enterFullscreen()}
+                            onPress={toggleFullscreen}
                             accessibilityRole="button"
-                            accessibilityLabel="Fullscreen"
+                            accessibilityLabel={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
                             hitSlop={4}
                             style={({ pressed }) => [styles.playerIconButton, pressed && styles.pressed]}
                           >
-                            <Icon name="expand" size={18} color={colors.white} />
+                            <MaterialIcon
+                              name={fullscreen ? 'fullscreen-exit' : 'fullscreen'}
+                              size={20}
+                              color={colors.white}
+                            />
                           </Pressable>
                         </View>
                       </View>
@@ -533,57 +590,61 @@ export default function WatchScreen() {
             ) : null}
           </View>
 
-          <View style={styles.meta}>
-            <Text style={styles.eyebrow}>{eyebrow}</Text>
-            <Text style={styles.title} accessibilityRole="header">
-              {displayTitle}
-            </Text>
-            {facts.length ? (
-              <View style={styles.facts}>
-                {rating ? (
-                  <>
-                    <Icon name="star" size={13} color={colors.starDark} />
-                    <Text style={styles.fact}>{rating}</Text>
-                  </>
-                ) : null}
-                {facts.map((fact, index) => (
-                  <View key={`${fact}-${index}`} style={styles.factItem}>
-                    <View style={styles.dot} />
-                    <Text style={styles.fact}>{fact}</Text>
+          {!fullscreen ? (
+            <>
+              <View style={styles.meta}>
+                <Text style={styles.eyebrow}>{eyebrow}</Text>
+                <Text style={styles.title} accessibilityRole="header">
+                  {displayTitle}
+                </Text>
+                {facts.length ? (
+                  <View style={styles.facts}>
+                    {rating ? (
+                      <>
+                        <Icon name="star" size={13} color={colors.starDark} />
+                        <Text style={styles.fact}>{rating}</Text>
+                      </>
+                    ) : null}
+                    {facts.map((fact, index) => (
+                      <View key={`${fact}-${index}`} style={styles.factItem}>
+                        <View style={styles.dot} />
+                        <Text style={styles.fact}>{fact}</Text>
+                      </View>
+                    ))}
                   </View>
-                ))}
+                ) : null}
+
+                <View style={styles.chips}>
+                  <Pressable
+                    onPress={toggleSaved}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: savedState }}
+                    accessibilityLabel={savedState ? 'Remove from My List' : 'Add to My List'}
+                    style={({ pressed }) => [styles.chip, savedState && styles.chipActive, pressed && styles.pressed]}
+                  >
+                    <Icon name={savedState ? 'bookmark' : 'bookmark-outline'} size={15} color={savedState ? colors.white : colors.ink} />
+                    <Text style={[styles.chipText, savedState && styles.chipTextActive]}>{savedState ? 'Saved' : 'My List'}</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={onShare}
+                    accessibilityRole="button"
+                    accessibilityLabel="Share this title"
+                    style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+                  >
+                    <Icon name="share-outline" size={15} color={colors.ink} />
+                    <Text style={styles.chipText}>Share</Text>
+                  </Pressable>
+                </View>
+
+                <Text style={styles.overview}>
+                  {details?.overview?.trim() || 'No overview is available for this title yet.'}
+                </Text>
               </View>
-            ) : null}
 
-            <View style={styles.chips}>
-              <Pressable
-                onPress={toggleSaved}
-                accessibilityRole="button"
-                accessibilityState={{ selected: savedState }}
-                accessibilityLabel={savedState ? 'Remove from My List' : 'Add to My List'}
-                style={({ pressed }) => [styles.chip, savedState && styles.chipActive, pressed && styles.pressed]}
-              >
-                <Icon name={savedState ? 'bookmark' : 'bookmark-outline'} size={15} color={savedState ? colors.white : colors.ink} />
-                <Text style={[styles.chipText, savedState && styles.chipTextActive]}>{savedState ? 'Saved' : 'My List'}</Text>
-              </Pressable>
-              <Pressable
-                onPress={onShare}
-                accessibilityRole="button"
-                accessibilityLabel="Share this title"
-                style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
-              >
-                <Icon name="share-outline" size={15} color={colors.ink} />
-                <Text style={styles.chipText}>Share</Text>
-              </Pressable>
-            </View>
-
-            <Text style={styles.overview}>
-              {details?.overview?.trim() || 'No overview is available for this title yet.'}
-            </Text>
-          </View>
-
-          {data.related.length ? (
-            <PosterRail title="More like this" items={data.related} tone="paper" />
+              {data.related.length ? (
+                <PosterRail title="More like this" items={data.related} tone="paper" />
+              ) : null}
+            </>
           ) : null}
         </ScrollView>
       )}
@@ -817,10 +878,23 @@ const styles = StyleSheet.create({
   loadingArea: {
     flex: 1,
   },
+  screenFullscreen: {
+    backgroundColor: '#000000',
+  },
+  fullscreenScroll: {
+    flex: 1,
+  },
+  fullscreenContent: {
+    flexGrow: 1,
+  },
   videoFrame: {
     marginTop: 6,
     aspectRatio: 16 / 9,
     overflow: 'hidden',
+    backgroundColor: '#000000',
+  },
+  videoFrameFullscreen: {
+    flex: 1,
     backgroundColor: '#000000',
   },
   videoLoading: {
