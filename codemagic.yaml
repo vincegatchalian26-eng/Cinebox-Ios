@@ -23,3 +23,10 @@ workflows:
           bash scripts/make-unsigned-ipa.sh
     artifacts:
       - mobile/CineBox-unsigned.ipa
+    publishing:
+      email:
+        recipients:
+          - vincegatchalian26@gmail.com
+        notify:
+          success: true
+          failure: true
