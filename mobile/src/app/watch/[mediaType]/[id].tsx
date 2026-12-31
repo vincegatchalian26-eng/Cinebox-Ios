@@ -18,6 +18,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, MaterialIcon } from '../../../components/icon';
+import { LoadingMark } from '../../../components/loading-mark';
 import { PlayerSurface } from '../../../components/player-surface';
 import type { PlayerHandle, PlayerStatus } from '../../../components/player-types';
 import { PosterRail } from '../../../components/poster-rail';
@@ -388,8 +389,7 @@ export default function WatchScreen() {
         <View style={styles.loadingArea}>
           <View style={fullscreen ? styles.videoFrameFullscreen : styles.videoFrame}>
             <View style={styles.videoLoading}>
-              <ActivityIndicator color={colors.white} />
-              <Text style={styles.loadingText}>Finding the best stream…</Text>
+              <LoadingMark />
             </View>
           </View>
         </View>
@@ -423,6 +423,7 @@ export default function WatchScreen() {
                 source={{ uri: backdrop }}
                 style={StyleSheet.absoluteFill}
                 contentFit="cover"
+                blurRadius={status === 'loading' ? 24 : 0}
                 transition={200}
                 accessibilityLabel={`${displayTitle} artwork`}
                 pointerEvents="none"
@@ -433,9 +434,7 @@ export default function WatchScreen() {
               <>
                 <View style={styles.scrim} pointerEvents="none" />
                 <View style={styles.centerLayer} pointerEvents="none">
-                  <View style={styles.spinner}>
-                    <ActivityIndicator color={colors.white} />
-                  </View>
+                  <LoadingMark />
                 </View>
               </>
             ) : null}
@@ -460,7 +459,7 @@ export default function WatchScreen() {
                   ) : null}
                 </View>
               </>
-            ) : (
+            ) : status !== 'ready' ? null : (
               <>
                 <Pressable
                   onPress={() => setControlsVisible((visible) => !visible)}

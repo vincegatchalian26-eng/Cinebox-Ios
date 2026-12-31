@@ -36,13 +36,13 @@ export const colors = {
 } as const;
 
 export const fonts = {
-  serif: 'InterTight-700',
-  serifItalic: 'InterTight-Italic-400',
-  regular: 'InterTight-400',
-  medium: 'InterTight-500',
-  semibold: 'InterTight-600',
-  bold: 'InterTight-700',
-  italic: 'InterTight-Italic-400',
+  serif: 'Archivo-800',
+  serifItalic: 'Archivo-800',
+  regular: 'Archivo-400',
+  medium: 'Archivo-500',
+  semibold: 'Archivo-600',
+  bold: 'Archivo-700',
+  italic: 'Archivo-400',
 } as const;
 
 export const spacing = {

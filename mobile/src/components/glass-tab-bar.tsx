@@ -1,4 +1,3 @@
-import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -20,8 +19,7 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab, insets
   return (
     <View style={[styles.wrap, { paddingBottom: bottom }]} pointerEvents="box-none">
       <View style={styles.shadow}>
-        <BlurView intensity={70} tint="light" style={styles.bar}>
-          <View style={styles.tint} />
+        <View style={styles.bar}>
           {routes.map((route) => {
             const focused = state.routes[state.index]?.key === route.key;
             const meta = TABS[route.name];
@@ -57,7 +55,7 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab, insets
               </Pressable>
             );
           })}
-        </BlurView>
+        </View>
       </View>
     </View>
   );
@@ -87,15 +85,8 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-  },
-  tint: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: colors.glass,
+    borderColor: colors.line,
+    backgroundColor: colors.paperRaised,
   },
   tab: {
     flex: 1,

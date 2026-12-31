@@ -74,24 +74,73 @@ export default function MoreScreen() {
         <Text style={styles.kicker}>Account</Text>
         <View style={styles.card}>
           <Pressable
-            onPress={() => router.push('/login')}
+            onPress={() => router.push('/preferences')}
             accessibilityRole="button"
-            accessibilityLabel={account.profile ? `Account, signed in as ${account.profile.name}` : 'Sign in'}
+            accessibilityLabel={
+              account.profile ? `Your picks, signed in as ${account.profile.name}` : 'Your picks, browsing as guest'
+            }
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
             <View style={styles.rowIcon}>
               <Icon name="person-circle-outline" size={19} color={colors.redDeep} />
             </View>
             <View style={styles.rowText}>
-              <Text style={styles.rowLabel}>{account.profile ? account.profile.name : 'Sign in'}</Text>
+              <Text style={styles.rowLabel}>{account.profile ? account.profile.name : 'Browsing as guest'}</Text>
               <Text style={styles.rowDetail}>
                 {account.profile
                   ? `${account.profile.email} · stored on this device`
-                  : 'Optional profile, stored on this device only'}
+                  : 'Sign in next time to keep your picks and your list'}
               </Text>
             </View>
             <Icon name="chevron-forward" size={18} color={colors.faint} />
           </Pressable>
+          <View style={styles.rowDivider} />
+          <Pressable
+            onPress={() => router.push('/preferences')}
+            accessibilityRole="button"
+            accessibilityLabel="Your picks"
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
+            <View style={styles.rowIcon}>
+              <Icon name="sparkles-outline" size={19} color={colors.redDeep} />
+            </View>
+            <View style={styles.rowText}>
+              <Text style={styles.rowLabel}>Your picks</Text>
+              <Text style={styles.rowDetail}>Choose the genres your home screen follows</Text>
+            </View>
+            <Icon name="chevron-forward" size={18} color={colors.faint} />
+          </Pressable>
+          {account.guest ? (
+            <>
+              <View style={styles.rowDivider} />
+              <Pressable
+                onPress={() => router.replace('/login')}
+                accessibilityRole="button"
+                accessibilityLabel="Sign in"
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              >
+                <View style={styles.rowIcon}>
+                  <Icon name="log-in-outline" size={19} color={colors.redDeep} />
+                </View>
+                <Text style={[styles.rowLabel, styles.destructive]}>Sign in</Text>
+              </Pressable>
+            </>
+          ) : account.profile ? (
+            <>
+              <View style={styles.rowDivider} />
+              <Pressable
+                onPress={() => void account.signOut()}
+                accessibilityRole="button"
+                accessibilityLabel="Sign out"
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              >
+                <View style={styles.rowIcon}>
+                  <Icon name="log-out-outline" size={19} color={colors.redDeep} />
+                </View>
+                <Text style={[styles.rowLabel, styles.destructive]}>Sign out</Text>
+              </Pressable>
+            </>
+          ) : null}
         </View>
 
         <View style={styles.disclaimer} accessibilityLabel="No data collected">

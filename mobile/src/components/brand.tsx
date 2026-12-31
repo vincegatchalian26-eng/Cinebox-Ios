@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts } from '../lib/theme';
 
-const logo = require('../../assets/images/splash-icon.png');
+const logo = require('../../assets/images/logo.png');
 
 interface BrandProps {
   size?: number;

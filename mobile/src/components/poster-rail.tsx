@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { colors, fonts } from '../lib/theme';
 import type { TitleSummary } from '../lib/types';
@@ -11,12 +11,15 @@ interface PosterRailProps {
   onSeeAll?: () => void;
   tone?: 'paper' | 'night';
   cardWidth?: number;
+  fit?: boolean;
 }
 
-export function PosterRail({ title, items, onSeeAll, tone = 'paper', cardWidth = 118 }: PosterRailProps) {
+export function PosterRail({ title, items, onSeeAll, tone = 'paper', cardWidth = 118, fit = false }: PosterRailProps) {
   const night = tone === 'night';
+  const { width } = useWindowDimensions();
   if (!items.length) return null;
   const fadeColor = night ? colors.black : colors.paper;
+  const fitWidth = Math.max(88, (Math.min(width, 480) - 40 - 24) / 3);
   return (
     <View style={styles.section}>
       <View style={styles.head}>
@@ -33,23 +36,31 @@ export function PosterRail({ title, items, onSeeAll, tone = 'paper', cardWidth =
           </Pressable>
         ) : null}
       </View>
-      <View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.rail}
-          decelerationRate="fast"
-        >
-          {items.map((item) => (
-            <PosterCard key={`${item.mediaType}-${item.id}`} item={item} width={cardWidth} tone={tone} />
+      {fit ? (
+        <View style={styles.fitRow}>
+          {items.slice(0, 3).map((item) => (
+            <PosterCard key={`${item.mediaType}-${item.id}`} item={item} width={fitWidth} tone={tone} />
           ))}
-        </ScrollView>
-        <LinearGradient
-          colors={[`${fadeColor}00`, fadeColor]}
-          style={styles.fade}
-          pointerEvents="none"
-        />
-      </View>
+        </View>
+      ) : (
+        <View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.rail}
+            decelerationRate="fast"
+          >
+            {items.map((item) => (
+              <PosterCard key={`${item.mediaType}-${item.id}`} item={item} width={cardWidth} tone={tone} />
+            ))}
+          </ScrollView>
+          <LinearGradient
+            colors={[`${fadeColor}00`, fadeColor]}
+            style={styles.fade}
+            pointerEvents="none"
+          />
+        </View>
+      )}
     </View>
   );
 }
@@ -91,6 +102,11 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.7,
+  },
+  fitRow: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingHorizontal: 20,
   },
   rail: {
     paddingHorizontal: 20,

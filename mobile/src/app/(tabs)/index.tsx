@@ -10,7 +10,10 @@ import { Icon } from '../../components/icon';
 import { PosterRail } from '../../components/poster-rail';
 import { TAB_BAR_CLEARANCE } from '../../components/glass-tab-bar';
 import { ErrorMessage, SkeletonBlock } from '../../components/ui';
+import { useAccount } from '../../lib/account';
 import { assetUrl, getDetails, getHome } from '../../lib/api';
+import { adaptHome } from '../../lib/genres';
+import { usePreferences } from '../../lib/preferences';
 import { displayCertification } from '../../lib/rating';
 import { formatRating, formatRuntime, formatYear, mediaLabel } from '../../lib/format';
 import { useSaved } from '../../lib/saved';
@@ -27,6 +30,8 @@ function shelfKind(shelf: Shelf): 'all' | 'movie' | 'tv' {
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const saved = useSaved();
+  const account = useAccount();
+  const preferences = usePreferences();
   const { data, error, loading, reload } = useAsync(async () => {
     const home = await getHome();
     const featured = home.hero?.featured;
@@ -67,7 +72,9 @@ export default function HomeScreen() {
               style={({ pressed }) => [styles.avatarHit, pressed && styles.pressed]}
             >
               <View style={styles.avatar}>
-                <Text style={styles.avatarText}>J</Text>
+                <Text style={styles.avatarText}>
+                  {(account.profile?.name?.trim()?.[0] ?? 'G').toUpperCase()}
+                </Text>
               </View>
             </Pressable>
           </View>
@@ -92,11 +99,12 @@ export default function HomeScreen() {
               />
             </View>
 
-            {data.home.shelves.map((shelf) => (
+            {adaptHome(data.home, preferences.picks).map((shelf) => (
               <PosterRail
                 key={shelf.id}
                 title={shelf.title}
                 items={shelf.items}
+                fit={shelf.id.startsWith('pick-')}
                 onSeeAll={() => router.push({ pathname: '/browse', params: { kind: shelfKind(shelf) } })}
               />
             ))}
