@@ -222,10 +222,25 @@ export async function getSeasonUpstream(id: number, season: number): Promise<Epi
     upstreamError = error;
   }
 
-  if (episodes.length === 0 && hasTmdbKey()) {
+  if (hasTmdbKey()) {
     try {
       const fallback = await getTmdbSeason(id, season);
-      if (fallback.length > 0) return fallback;
+      if (episodes.length === 0) {
+        if (fallback.length > 0) return fallback;
+      } else if (fallback.length > 0) {
+        const byNumber = new Map(fallback.map((episode) => [episode.id, episode]));
+        episodes = episodes.map((episode) => {
+          const meta = byNumber.get(episode.id);
+          if (!meta) return episode;
+          return {
+            ...episode,
+            overview: meta.overview,
+            still: meta.still,
+            airDate: meta.airDate,
+            runtimeMinutes: meta.runtimeMinutes,
+          };
+        });
+      }
     } catch (error) {
       if (upstreamFailed && !upstreamError) upstreamError = error;
     }

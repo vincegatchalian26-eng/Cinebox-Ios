@@ -48,6 +48,10 @@ export interface Details {
 export interface Episode {
   id: number;
   name: string;
+  overview?: string;
+  still?: string;
+  airDate?: string;
+  runtimeMinutes?: number | null;
 }
 
 export interface StreamCandidate {

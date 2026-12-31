@@ -230,17 +230,29 @@ export async function getTmdbDetails(mediaType: MediaType, id: number): Promise<
 }
 
 export async function getTmdbSeason(id: number, season: number): Promise<Episode[]> {
-  const raw = await tmdbJson<{ episodes?: Array<{ episode_number?: number; name?: string }> }>(
-    `/tv/${id}/season/${season}`,
-    { language: "en-US" },
-    { revalidate: 3600 },
-  );
+  const raw = await tmdbJson<{
+    episodes?: Array<{
+      episode_number?: number;
+      name?: string;
+      overview?: string;
+      still_path?: string | null;
+      air_date?: string | null;
+      runtime?: number | null;
+    }>;
+  }>(`/tv/${id}/season/${season}`, { language: "en-US" }, { revalidate: 3600 });
   return (raw.episodes || [])
     .filter((episode) => Number.isInteger(episode.episode_number))
-    .map((episode) => ({
-      id: Number(episode.episode_number),
-      name: episode.name || `Episode ${episode.episode_number}`,
-    }));
+    .map((episode) => {
+      const mapped: Episode = {
+        id: Number(episode.episode_number),
+        name: episode.name || `Episode ${episode.episode_number}`,
+      };
+      if (episode.overview) mapped.overview = episode.overview;
+      if (episode.still_path) mapped.still = imageUrl(episode.still_path, "w780");
+      if (episode.air_date) mapped.airDate = episode.air_date;
+      if (episode.runtime) mapped.runtimeMinutes = episode.runtime;
+      return mapped;
+    });
 }
 
 async function tmdbList(
