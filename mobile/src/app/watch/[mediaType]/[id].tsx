@@ -382,7 +382,7 @@ export default function WatchScreen() {
 
       {loading ? (
         <View style={styles.loadingArea}>
-          <View style={styles.videoFrame}>
+          <View style={fullscreen ? styles.videoFrameFullscreen : styles.videoFrame}>
             <View style={styles.videoLoading}>
               <ActivityIndicator color={colors.white} />
               <Text style={styles.loadingText}>Finding the best stream…</Text>

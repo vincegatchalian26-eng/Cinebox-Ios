@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -14,6 +14,8 @@ import '../global.css';
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
+  const segments = useSegments() as string[];
+  const isWatch = segments.includes('watch');
   const [loaded, error] = useFonts({
     InstrumentSerif: require('../../assets/fonts/InstrumentSerif-Regular.ttf'),
     'InstrumentSerif-Italic': require('../../assets/fonts/InstrumentSerif-Italic.ttf'),
@@ -37,7 +39,7 @@ export default function RootLayout() {
       <SavedProvider>
         <AccountProvider>
           <View style={styles.page}>
-            <View style={styles.shell}>
+            <View style={[styles.shell, isWatch && styles.shellFull]}>
               <StatusBar style="dark" />
               <Stack
                 screenOptions={{
@@ -74,5 +76,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.paper,
     overflow: 'hidden',
     ...(Platform.OS === 'web' ? shadows.bar : null),
+  },
+  shellFull: {
+    maxWidth: '100%',
   },
 });
