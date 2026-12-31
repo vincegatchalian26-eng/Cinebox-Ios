@@ -74,7 +74,8 @@ function qualityDetail(height: number): string {
 
 export default function WatchScreen() {
   const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const videoWidth = Math.max(0, Math.round(windowWidth) - 24);
   const sheetMaxHeight = Math.round(windowHeight * 0.82);
   const params = useLocalSearchParams<{
     mediaType?: string;
@@ -401,7 +402,7 @@ export default function WatchScreen() {
 
       {loading ? (
         <View style={styles.loadingArea}>
-          <View style={fullscreen ? styles.videoFrameFullscreen : styles.videoFrame}>
+          <View style={fullscreen ? styles.videoFrameFullscreen : [styles.videoFrame, { width: videoWidth }]}>
             <View style={styles.videoLoading}>
               <LoadingMark tone="dark" />
             </View>
@@ -418,7 +419,7 @@ export default function WatchScreen() {
             fullscreen ? styles.fullscreenContent : { paddingBottom: insets.bottom + 44 }
           }
         >
-          <View style={fullscreen ? styles.videoFrameFullscreen : styles.videoFrame}>
+          <View style={fullscreen ? styles.videoFrameFullscreen : [styles.videoFrame, { width: videoWidth }]}>
             <PlayerSurface
               key={source}
               ref={playerRef}
@@ -993,6 +994,7 @@ const styles = StyleSheet.create({
   },
   videoFrame: {
     marginTop: 6,
+    alignSelf: 'center',
     aspectRatio: 16 / 9,
     overflow: 'hidden',
     backgroundColor: '#000000',

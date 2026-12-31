@@ -1,13 +1,12 @@
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts } from '../lib/theme';
 
-const logo = require('../../assets/images/logo.png');
+const glyph = require('../../assets/images/logo-c.png');
 
-const MARK_SIZE = 88;
+const MARK_SIZE = 64;
 const RULE_WIDTH = 128;
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -19,8 +18,6 @@ interface LoadingMarkProps {
 
 export function LoadingMark({ tone = 'light' }: LoadingMarkProps) {
   const pulse = useRef(new Animated.Value(0)).current;
-  const sheen = useRef(new Animated.Value(0)).current;
-  const fill = useRef(new Animated.Value(0)).current;
   const [reduced, setReduced] = useState(false);
 
   useEffect(() => {
@@ -42,11 +39,7 @@ export function LoadingMark({ tone = 'light' }: LoadingMarkProps) {
   useEffect(() => {
     if (reduced) {
       pulse.stopAnimation();
-      sheen.stopAnimation();
-      fill.stopAnimation();
       pulse.setValue(0);
-      sheen.setValue(0);
-      fill.setValue(0);
       return;
     }
 
@@ -66,49 +59,14 @@ export function LoadingMark({ tone = 'light' }: LoadingMarkProps) {
         }),
       ]),
     );
-    const sheenLoop = Animated.loop(
-      Animated.timing(sheen, {
-        toValue: 1,
-        duration: 2400,
-        easing: Easing.linear,
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-    );
-    const fillLoop = Animated.loop(
-      Animated.timing(fill, {
-        toValue: 1,
-        duration: 1800,
-        easing: Easing.bezier(0.65, 0, 0.35, 1),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-    );
 
     pulseLoop.start();
-    sheenLoop.start();
-    fillLoop.start();
     return () => {
       pulseLoop.stop();
-      sheenLoop.stop();
-      fillLoop.stop();
     };
-  }, [reduced, pulse, sheen, fill]);
+  }, [reduced, pulse]);
 
-  const tileScale = reduced ? 1 : pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.035] });
-  const sheenX = sheen.interpolate({
-    inputRange: [0, 0.28, 0.58, 1],
-    outputRange: [-112, -112, 112, 112],
-  });
-  const ruleScale = reduced ? 0.62 : fill.interpolate({ inputRange: [0, 0.65, 1], outputRange: [0.12, 0.82, 0.96] });
-  const ruleShift = reduced
-    ? -(RULE_WIDTH * (1 - 0.62)) / 2
-    : fill.interpolate({
-        inputRange: [0, 0.65, 1],
-        outputRange: [
-          -(RULE_WIDTH * (1 - 0.12)) / 2,
-          -(RULE_WIDTH * (1 - 0.82)) / 2,
-          -(RULE_WIDTH * (1 - 0.96)) / 2,
-        ],
-      });
+  const glyphScale = reduced ? 1 : pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
 
   const onLight = tone === 'light';
   const wordColor = onLight ? '#161616' : colors.white;
@@ -119,29 +77,14 @@ export function LoadingMark({ tone = 'light' }: LoadingMarkProps) {
       accessibilityRole="progressbar"
       accessibilityLabel="Loading"
     >
-      <Animated.View style={[styles.mark, { transform: [{ scale: tileScale }] }]}>
-        <Image source={logo} style={styles.markImage} contentFit="cover" accessible={false} />
-        {reduced ? null : (
-          <View style={styles.sheenClip} pointerEvents="none">
-            <Animated.View style={[styles.sheenStrip, { transform: [{ translateX: sheenX }, { skewX: '-18deg' }] }]}>
-              <LinearGradient
-                colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.38)', 'rgba(255,255,255,0)']}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={StyleSheet.absoluteFill}
-              />
-            </Animated.View>
-          </View>
-        )}
-      </Animated.View>
+      <View style={styles.mark}>
+        <Animated.View style={[styles.glyphWrap, { transform: [{ scale: glyphScale }] }]}>
+          <Image source={glyph} style={styles.glyphImage} contentFit="contain" accessible={false} />
+        </Animated.View>
+      </View>
       <Text style={[styles.word, { color: wordColor }]}>CineBox</Text>
       <View style={[styles.rule, { backgroundColor: onLight ? '#E9E2DF' : 'rgba(255,255,255,0.24)' }]}>
-        <Animated.View
-          style={[
-            styles.ruleFill,
-            { transform: [{ translateX: ruleShift }, { scaleX: ruleScale }] },
-          ]}
-        />
+        <View style={styles.ruleFill} />
       </View>
       <Text style={[styles.status, { color: onLight ? colors.muted : 'rgba(255,255,255,0.72)' }]}>Loading</Text>
     </View>
@@ -160,24 +103,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: colors.redTile,
   },
-  markImage: {
+  glyphWrap: {
     width: '100%',
     height: '100%',
   },
-  sheenClip: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    overflow: 'hidden',
-  },
-  sheenStrip: {
-    position: 'absolute',
-    top: -12,
-    bottom: -12,
-    left: 22,
-    width: 44,
+  glyphImage: {
+    width: '100%',
+    height: '100%',
   },
   word: {
     fontFamily: fonts.serif,
@@ -188,10 +120,10 @@ const styles = StyleSheet.create({
   rule: {
     width: RULE_WIDTH,
     height: 3,
-    overflow: 'hidden',
+    alignItems: 'center',
   },
   ruleFill: {
-    width: RULE_WIDTH,
+    width: RULE_WIDTH * 0.62,
     height: 3,
     backgroundColor: colors.redTile,
   },

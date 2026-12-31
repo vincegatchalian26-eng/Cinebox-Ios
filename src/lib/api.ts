@@ -228,8 +228,8 @@ async function handleStream(params: URLSearchParams): Promise<Response> {
         year,
         imdbId,
         originalLanguage,
-        season: mediaType === "tv" ? season : undefined,
-        episode: mediaType === "tv" ? episode : undefined,
+        seasonId: mediaType === "tv" ? season : undefined,
+        episodeId: mediaType === "tv" ? episode : undefined,
       },
       { timeoutMs: 20000 },
     );
