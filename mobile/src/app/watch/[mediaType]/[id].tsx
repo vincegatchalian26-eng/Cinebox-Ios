@@ -44,6 +44,14 @@ import { displayCertification } from '../../../lib/rating';
 import { useSaved } from '../../../lib/saved';
 import { qualityScore, rankCandidates } from '../../../lib/stream';
 import { cueAt, loadSubtitleCues, type SubtitleCue } from '../../../lib/subtitles';
+import {
+  SUBTITLE_BGS,
+  SUBTITLE_SIZES,
+  subtitleCueStyle,
+  useSubtitleStyle,
+  type SubtitleBg,
+  type SubtitleSize,
+} from '../../../lib/subtitle-style';
 import { colors, fonts, radii, spacing } from '../../../lib/theme';
 import type { StreamCandidate } from '../../../lib/types';
 import { useAsync } from '../../../lib/use-async';
@@ -102,6 +110,9 @@ export default function WatchScreen() {
   const [subtitleId, setSubtitleId] = useState<string | null>(null);
   const [cues, setCues] = useState<SubtitleCue[]>([]);
   const [subtitleError, setSubtitleError] = useState<string | null>(null);
+  const subtitleStyle = useSubtitleStyle();
+  const { size: subtitleSize, bg: subtitleBg, setSize: setSubtitleSize, setBg: setSubtitleBg } = subtitleStyle;
+  const cueStyle = subtitleCueStyle(subtitleSize, subtitleBg);
   const playerRef = useRef<PlayerHandle>(null);
   const [playing, setPlaying] = useState(false);
   const [status, setStatus] = useState<PlayerStatus>('loading');
@@ -591,7 +602,7 @@ export default function WatchScreen() {
 
             {activeCue ? (
               <View style={styles.cueLayer} pointerEvents="none">
-                <Text style={styles.cueText}>{activeCue.text}</Text>
+                <Text style={[styles.cueText, cueStyle]}>{activeCue.text}</Text>
               </View>
             ) : null}
           </View>
@@ -738,6 +749,66 @@ export default function WatchScreen() {
             })}
 
             {subtitleError ? <Text style={styles.subtitleError}>{subtitleError}</Text> : null}
+
+            <View style={styles.sectionLabelWrap}>
+              <Text style={styles.sectionLabel}>Size</Text>              <View style={styles.chipRow}>
+                {SUBTITLE_SIZES.map((option) => {
+                  const active = subtitleSize === option.id;
+                  return (
+                    <Pressable
+                      key={option.id}
+                      onPress={() => setSubtitleSize(option.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={`Subtitle size ${option.label}`}
+                      style={({ pressed }) => [
+                        styles.styleChip,
+                        active && styles.styleChipActive,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={[styles.styleChipText, { fontSize: Math.min(option.fontSize, 17) }, active && styles.styleChipTextActive]}>
+                        {option.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={styles.sectionLabelWrap}>
+              <Text style={styles.sectionLabel}>Background</Text>
+              <View style={styles.chipRow}>
+                {SUBTITLE_BGS.map((option) => {
+                  const active = subtitleBg === option.id;
+                  return (
+                    <Pressable
+                      key={option.id}
+                      onPress={() => setSubtitleBg(option.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={`Subtitle background ${option.label}`}
+                      style={({ pressed }) => [
+                        styles.styleChip,
+                        styles.styleChipWide,
+                        active && styles.styleChipActive,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.stylePreview,
+                          option.color ? { backgroundColor: option.color } : null,
+                        ]}
+                      >
+                        <Text style={styles.stylePreviewText}>Aa</Text>
+                      </View>
+                      <Text style={[styles.styleChipText, active && styles.styleChipTextActive]}>{option.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -1122,7 +1193,6 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 4,
     overflow: 'hidden',
-    backgroundColor: 'rgba(0,0,0,0.66)',
     fontFamily: fonts.semibold,
     fontSize: 13,
     lineHeight: 18,
@@ -1273,5 +1343,63 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: 12,
     color: colors.red,
+  },
+  sectionLabelWrap: {
+    marginTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    paddingTop: 12,
+  },
+  sectionLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: 12,
+    letterSpacing: 0.6,
+    color: colors.muted,
+  },
+  chipRow: {
+    marginTop: 10,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  styleChip: {
+    minWidth: 52,
+    height: 44,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.paperRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  styleChipWide: {
+    minWidth: 84,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  styleChipActive: {
+    borderColor: colors.red,
+    backgroundColor: 'rgba(217,31,44,0.08)',
+  },
+  styleChipText: {
+    fontFamily: fonts.bold,
+    fontSize: 15,
+    color: colors.ink,
+  },
+  styleChipTextActive: {
+    color: colors.redDeep,
+  },
+  stylePreview: {
+    minWidth: 30,
+    height: 22,
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stylePreviewText: {
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+    color: colors.white,
   },
 });

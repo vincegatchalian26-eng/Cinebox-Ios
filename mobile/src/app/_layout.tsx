@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AccountProvider, useAccount } from '../lib/account';
 import { PreferencesProvider, usePreferences } from '../lib/preferences';
 import { SavedProvider } from '../lib/saved';
+import { SubtitleStyleProvider } from '../lib/subtitle-style';
 import { colors, layout, shadows } from '../lib/theme';
 import '../global.css';
 
@@ -38,27 +39,29 @@ export default function RootLayout() {
       <SavedProvider>
         <AccountProvider>
           <PreferencesProvider>
-            <SessionGate />
-            <View style={styles.page}>
-              <View style={[styles.shell, isWatch && styles.shellFull]}>
-                <StatusBar style="dark" />
-                <Stack
-                  screenOptions={{
-                    headerShown: false,
-                    contentStyle: { backgroundColor: colors.paper },
-                    animation: 'slide_from_right',
-                  }}
-                >
-                  <Stack.Screen name="(tabs)" />
-                  <Stack.Screen name="title/[mediaType]/[id]" />
-                  <Stack.Screen name="watch/[mediaType]/[id]" options={{ animation: 'fade', contentStyle: { backgroundColor: colors.black } }} />
-                  <Stack.Screen name="browse" />
-                  <Stack.Screen name="login" />
-                  <Stack.Screen name="preferences" options={{ animation: 'fade' }} />
-                  <Stack.Screen name="+not-found" />
-                </Stack>
+            <SubtitleStyleProvider>
+              <SessionGate />
+              <View style={styles.page}>
+                <View style={[styles.shell, isWatch && styles.shellFull]}>
+                  <StatusBar style="dark" />
+                  <Stack
+                    screenOptions={{
+                      headerShown: false,
+                      contentStyle: { backgroundColor: colors.paper },
+                      animation: 'slide_from_right',
+                    }}
+                  >
+                    <Stack.Screen name="(tabs)" />
+                    <Stack.Screen name="title/[mediaType]/[id]" />
+                    <Stack.Screen name="watch/[mediaType]/[id]" options={{ animation: 'fade', contentStyle: { backgroundColor: colors.black } }} />
+                    <Stack.Screen name="browse" />
+                    <Stack.Screen name="login" />
+                    <Stack.Screen name="preferences" options={{ animation: 'fade' }} />
+                    <Stack.Screen name="+not-found" />
+                  </Stack>
+                </View>
               </View>
-            </View>
+            </SubtitleStyleProvider>
           </PreferencesProvider>
         </AccountProvider>
       </SavedProvider>
