@@ -4,7 +4,8 @@ function toLocalMediaUrl(rawUrl: string, baseUrl: string): string {
   try {
     const resolved = new URL(rawUrl, baseUrl);
     if (resolved.protocol !== "https:" || resolved.origin !== UPSTREAM_ORIGIN) return rawUrl;
-    return `/api/cinebox/media?u=${encodeURIComponent(resolved.toString())}`;
+    const path = /m3u8/i.test(resolved.href) ? "/api/cinebox/media.m3u8" : "/api/cinebox/media";
+    return `${path}?u=${encodeURIComponent(resolved.toString())}`;
   } catch {
     return rawUrl;
   }

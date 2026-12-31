@@ -51,12 +51,13 @@ function json(data: unknown, status = 200): Response {
   });
 }
 
-function localMediaUrl(rawUrl: string): string | null {
+function localMediaUrl(rawUrl: string, playlist = false): string | null {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.origin !== new URL(UPSTREAM_BASE).origin) return null;
     if (parsed.protocol !== "https:") return null;
-    return `/api/cinebox/media?u=${encodeURIComponent(parsed.toString())}`;
+    const path = playlist ? "/api/cinebox/media.m3u8" : "/api/cinebox/media";
+    return `${path}?u=${encodeURIComponent(parsed.toString())}`;
   } catch {
     return null;
   }
@@ -268,7 +269,7 @@ async function handleStream(params: URLSearchParams): Promise<Response> {
       const server = candidate.server.toLowerCase();
       if (!(server in SERVER_RANK)) continue;
       if (seen.has(candidate.url)) continue;
-      const url = localMediaUrl(candidate.url);
+      const url = localMediaUrl(candidate.url, true);
       if (!url) continue;
       seen.add(candidate.url);
       candidates.push({
@@ -448,6 +449,7 @@ async function routeCineboxRequest(request: Request): Promise<Response> {
     case "stream":
       return handleStream(params);
     case "media":
+    case "media.m3u8":
       return handleMedia(request, params);
     case "image":
       return handleImage(params);
