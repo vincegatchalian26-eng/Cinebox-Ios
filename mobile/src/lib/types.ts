@@ -77,6 +77,8 @@ export interface SubtitleTrack {
   label: string;
   language: string;
   url: string;
+  source?: string;
+  display?: string;
 }
 
 export interface StreamPayload {

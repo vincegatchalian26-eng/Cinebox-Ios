@@ -20,7 +20,8 @@ const SERVER_LABEL: Record<string, string> = {
   cineruv: "CineRuv",
   vidrift: "VidRift",
 };
-const MAX_SUBTITLES = 6;
+const MAX_SUBTITLES = 10;
+const MAX_PER_LANGUAGE: Record<string, number> = { en: 5 };
 const MAX_PLAYLIST_BYTES = 8 * 1024 * 1024;
 const TMDB_ORIGIN = "https://image.tmdb.org";
 const IMAGE_PATH = /^(w185|w342|w500|w780|w1280|original)\/[A-Za-z0-9._-]+$/;
@@ -66,7 +67,7 @@ async function getSubtitleTracks(params: {
 }): Promise<SubtitleTrack[]> {
   try {
     const raw = await upstreamJson<{
-      subtitles?: Array<{ language?: string; label?: string; url?: string }>;
+      subtitles?: Array<{ id?: string; language?: string; label?: string; url?: string; source?: string; display?: string }>;
     }>(
       "/api/subtitles",
       {
@@ -79,22 +80,30 @@ async function getSubtitleTracks(params: {
       },
       { timeoutMs: 6000 },
     );
-    const perLanguage = new Map<string, SubtitleTrack>();
+    const seenUrls = new Set<string>();
+    const perLanguage = new Map<string, number>();
+    const tracks: SubtitleTrack[] = [];
     for (const entry of raw.subtitles || []) {
       if (!entry.url) continue;
       const url = localMediaUrl(entry.url);
-      if (!url) continue;
+      if (!url || seenUrls.has(url)) continue;
       const language = (entry.language || "en").toLowerCase().split(/[-_]/)[0];
-      if (perLanguage.has(language)) continue;
-      if (perLanguage.size >= MAX_SUBTITLES && language !== "en") continue;
-      perLanguage.set(language, {
-        id: `${language}-${perLanguage.size}`,
+      const used = perLanguage.get(language) ?? 0;
+      const cap = MAX_PER_LANGUAGE[language] ?? 2;
+      if (used >= cap) continue;
+      if (tracks.length >= MAX_SUBTITLES && language !== "en") continue;
+      seenUrls.add(url);
+      perLanguage.set(language, used + 1);
+      tracks.push({
+        id: entry.id || `${language}-${tracks.length}`,
         label: entry.label || language.toUpperCase(),
         language,
         url,
+        source: entry.source,
+        display: entry.display,
       });
     }
-    return [...perLanguage.values()].sort((a, b) => {
+    return tracks.sort((a, b) => {
       if (a.language === "en") return -1;
       if (b.language === "en") return 1;
       return a.label.localeCompare(b.label);

@@ -54,7 +54,7 @@ import {
   type SubtitleSize,
 } from '../../../lib/subtitle-style';
 import { colors, fonts, radii, spacing } from '../../../lib/theme';
-import type { StreamCandidate } from '../../../lib/types';
+import type { StreamCandidate, SubtitleTrack } from '../../../lib/types';
 import { useAsync } from '../../../lib/use-async';
 
 const SKIP_SECONDS = 15;
@@ -70,6 +70,30 @@ function qualityDetail(height: number): string {
   if (height >= 1080) return 'Full HD · needs a fast connection';
   if (height >= 720) return 'HD · lighter on data';
   return 'SD · lightest on data';
+}
+
+const SYNC_OPTIONS = [
+  { label: '-1s', value: -1 },
+  { label: '-0.5s', value: -0.5 },
+  { label: '0s', value: 0 },
+  { label: '+0.5s', value: 0.5 },
+  { label: '+1s', value: 1 },
+];
+
+const SUBTITLE_SOURCES: Record<string, string> = {
+  opensubs: 'OpenSubs',
+  shegu: 'Shegu',
+  subdl: 'SubDL',
+  wing: 'Wing',
+};
+
+function subtitleDetail(track: SubtitleTrack): string {
+  const source = track.source ? (SUBTITLE_SOURCES[track.source] ?? track.source) : null;
+  const release = track.display
+    ? track.display.replace(/\.[a-z]{2,3}$/i, '').replace(/[._]+/g, ' ').trim()
+    : null;
+  const detail = [source, release].filter(Boolean).join(' · ');
+  return (detail.length > 52 ? `${detail.slice(0, 52).trimEnd()}…` : detail) || track.language.toUpperCase();
 }
 
 export default function WatchScreen() {
@@ -112,6 +136,7 @@ export default function WatchScreen() {
   const [qualityOpen, setQualityOpen] = useState(false);
   const [preferredHeight, setPreferredHeight] = useState<number | null>(null);
   const [subtitleId, setSubtitleId] = useState<string | null>(null);
+  const [syncOffset, setSyncOffset] = useState(0);
   const [cues, setCues] = useState<SubtitleCue[]>([]);
   const [subtitleError, setSubtitleError] = useState<string | null>(null);
   const subtitleStyle = useSubtitleStyle();
@@ -133,6 +158,7 @@ export default function WatchScreen() {
   useEffect(() => {
     setAttempt(0);
     setSubtitleId(null);
+    setSyncOffset(0);
     setSubtitlesOpen(false);
     setQualityOpen(false);
     setControlsVisible(true);
@@ -344,7 +370,7 @@ export default function WatchScreen() {
   const savedState = details ? saved.isSaved(mediaType, details.id) : false;
   const progress = duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0;
   const bufferedPct = duration > 0 ? Math.max(0, Math.min(1, buffered / duration)) : 0;
-  const activeCue = selectedTrack ? cueAt(cues, currentTime) : null;
+  const activeCue = selectedTrack ? cueAt(cues, currentTime - syncOffset) : null;
 
   const toggleSaved = () => {
     if (!details) return;
@@ -746,7 +772,9 @@ export default function WatchScreen() {
                   >
                     <View style={styles.trackRowText}>
                       <Text style={styles.trackLabel}>{track.label}</Text>
-                      <Text style={styles.trackDetail}>{track.language.toUpperCase()}</Text>
+                      <Text style={styles.trackDetail} numberOfLines={1}>
+                        {subtitleDetail(track)}
+                      </Text>
                     </View>
                     {active ? <Icon name="checkmark-circle" size={20} color={colors.red} /> : null}
                   </Pressable>
@@ -804,6 +832,31 @@ export default function WatchScreen() {
                           {option.color ? <View style={[styles.stylePreviewLayer, { backgroundColor: option.color }]} /> : null}
                           <Text style={styles.stylePreviewText}>Aa</Text>
                         </View>
+                        <Text style={[styles.styleChipText, active && styles.styleChipTextActive]}>{option.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={styles.sectionLabelWrap}>
+                <Text style={styles.sectionLabel}>Sync</Text>
+                <View style={styles.chipRow}>
+                  {SYNC_OPTIONS.map((option) => {
+                    const active = syncOffset === option.value;
+                    return (
+                      <Pressable
+                        key={option.label}
+                        onPress={() => setSyncOffset(option.value)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`Subtitle sync ${option.label}`}
+                        style={({ pressed }) => [
+                          styles.styleChip,
+                          active && styles.styleChipActive,
+                          pressed && styles.pressed,
+                        ]}
+                      >
                         <Text style={[styles.styleChipText, active && styles.styleChipTextActive]}>{option.label}</Text>
                       </Pressable>
                     );
