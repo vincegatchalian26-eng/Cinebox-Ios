@@ -43,7 +43,8 @@
     "export:ios": "expo export --platform ios",
     "export:web": "expo export --platform web",
     "lint": "expo lint",
-    "ipa": "bash scripts/make-unsigned-ipa.sh"
+    "ipa": "bash scripts/make-unsigned-ipa.sh",
+    "apk": "bash scripts/make-apk.sh"
   },
   "private": true
 }

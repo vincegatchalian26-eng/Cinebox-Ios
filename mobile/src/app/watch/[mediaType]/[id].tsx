@@ -330,6 +330,16 @@ export default function WatchScreen() {
     return () => sub.remove();
   }, [fullscreen]);
 
+  useEffect(() => {
+    if (Platform.OS !== 'android' || (!subtitlesOpen && !qualityOpen)) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSubtitlesOpen(false);
+      setQualityOpen(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [subtitlesOpen, qualityOpen]);
+
   const toggleFullscreen = () => {
     if (fullscreen) {
       if (Platform.OS === 'web' && document.fullscreenElement) {
@@ -609,6 +619,17 @@ export default function WatchScreen() {
                               color={colors.white}
                             />
                           </Pressable>
+                          {Platform.OS === 'android' ? (
+                            <Pressable
+                              onPress={() => playerRef.current?.startPictureInPicture?.()}
+                              accessibilityRole="button"
+                              accessibilityLabel="Watch in picture in picture"
+                              hitSlop={4}
+                              style={({ pressed }) => [styles.playerIconButton, pressed && styles.pressed]}
+                            >
+                              <MaterialIcon name="picture-in-picture-bottom-right-outline" size={20} color={colors.white} />
+                            </Pressable>
+                          ) : null}
                           <Pressable
                             onPress={toggleFullscreen}
                             accessibilityRole="button"

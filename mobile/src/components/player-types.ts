@@ -5,6 +5,7 @@ export interface PlayerHandle {
   seekBy: (seconds: number) => void;
   seekTo: (seconds: number) => void;
   enterFullscreen: () => void;
+  startPictureInPicture?: () => void;
 }
 
 export interface PlayerSurfaceProps {

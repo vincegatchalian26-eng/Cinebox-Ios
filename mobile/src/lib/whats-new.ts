@@ -8,9 +8,18 @@ export interface ReleaseNote {
   notes: string[];
 }
 
-export const CURRENT_VERSION = Constants.expoConfig?.version ?? '1.1.0';
+export const CURRENT_VERSION = Constants.expoConfig?.version ?? '1.2.0';
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: '1.2.0',
+    notes: [
+      'CineBox is now on Android as an installable APK, same look and shelves.',
+      'Android: a picture-in-picture button in the player, and video shrinks into picture-in-picture when you leave the app.',
+      'Android: the back button closes Subtitle and Quality sheets and leaves fullscreen first.',
+      'Android: Material ripple on buttons and chips, and toast messages when you add or remove a title from My List.',
+    ],
+  },
   {
     version: '1.1.0',
     notes: [

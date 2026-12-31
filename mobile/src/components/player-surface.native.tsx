@@ -1,7 +1,7 @@
 import { useEvent, useEventListener } from 'expo';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { forwardRef, useEffect, useImperativeHandle, useRef, type ComponentProps } from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import type { PlayerHandle, PlayerStatus, PlayerSurfaceProps } from './player-types';
 
@@ -54,6 +54,9 @@ export const PlayerSurface = forwardRef<PlayerHandle, PlayerSurfaceProps>(functi
       enterFullscreen: () => {
         viewRef.current?.enterFullscreen().catch(() => undefined);
       },
+      startPictureInPicture: () => {
+        viewRef.current?.startPictureInPicture().catch(() => undefined);
+      },
     }),
     [player],
   );
@@ -65,6 +68,8 @@ export const PlayerSurface = forwardRef<PlayerHandle, PlayerSurfaceProps>(functi
       style={StyleSheet.absoluteFill}
       contentFit="contain"
       nativeControls={false}
+      allowsPictureInPicture={Platform.OS === 'android'}
+      startsPictureInPictureAutomatically={Platform.OS === 'android'}
     />
   );
 });

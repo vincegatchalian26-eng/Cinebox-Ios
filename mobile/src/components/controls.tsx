@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -14,6 +15,10 @@ import {
 
 import { colors, focusRing, fonts, radii, roles, type Tone } from '../lib/theme';
 import { Icon, type IconName } from './icon';
+
+function androidRipple(color: string) {
+  return Platform.OS === 'android' ? { color, borderless: false, foreground: false } : undefined;
+}
 
 export function useReducedMotion() {
   const [reduced, setReduced] = useState(false);
@@ -119,6 +124,7 @@ export function Button({
         onPress();
       }}
       disabled={disabled}
+      android_ripple={disabled ? undefined : androidRipple(variant === 'default' ? 'rgba(255,255,255,0.32)' : 'rgba(0,0,0,0.10)')}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
@@ -226,6 +232,11 @@ export function IconButton({
         onPress();
       }}
       disabled={disabled}
+      android_ripple={
+        disabled
+          ? undefined
+          : androidRipple(variant === 'solid' || variant === 'glass' ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.10)')
+      }
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ ...accessibilityState, disabled }}
@@ -299,6 +310,7 @@ export function Chip({
       {...focusProps}
       onPress={onPress}
       disabled={disabled}
+      android_ripple={disabled ? undefined : androidRipple(selected ? 'rgba(255,255,255,0.30)' : 'rgba(0,0,0,0.10)')}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected, disabled }}
       accessibilityLabel={accessibilityLabel ?? label}

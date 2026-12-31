@@ -2,7 +2,7 @@
   "expo": {
     "name": "CineBox",
     "slug": "cinebox",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "cinebox",
@@ -18,11 +18,11 @@
     },
     "android": {
       "package": "app.cinebox.mobile",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#E11D2E",
         "foregroundImage": "./assets/images/splash-icon.png"
-      },
-      "edgeToEdgeEnabled": true
+      }
     },
     "web": {
       "bundler": "metro",
@@ -39,7 +39,12 @@
           "imageWidth": 84
         }
       ],
-      "expo-video",
+      [
+        "expo-video",
+        {
+          "supportsPictureInPicture": true
+        }
+      ],
       [
         "expo-screen-orientation",
         {

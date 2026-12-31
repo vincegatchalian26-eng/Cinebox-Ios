@@ -3,11 +3,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   Share,
   StyleSheet,
   Text,
+  ToastAndroid,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -169,7 +171,7 @@ export default function TitleScreen() {
   ];
   const playLabel = isTv ? 'Play S1 E1' : 'Play film';
 
-  const toggleSaved = () =>
+  const toggleSaved = () => {
     saved.toggleSaved({
       id: details.id,
       mediaType,
@@ -179,6 +181,10 @@ export default function TitleScreen() {
       rating: details.rating,
       genres: details.genres,
     });
+    if (Platform.OS === 'android') {
+      ToastAndroid.show(savedState ? 'Removed from My List' : 'Added to My List', ToastAndroid.SHORT);
+    }
+  };
 
   return (
     <View style={styles.screen}>
@@ -613,15 +619,16 @@ const styles = StyleSheet.create({
   eyebrow: {
     fontFamily: fonts.bold,
     fontSize: 10.5,
+    lineHeight: 15,
     letterSpacing: 1.5,
     textTransform: 'uppercase',
     color: colors.redDeep,
   },
   title: {
-    marginTop: 4,
+    marginTop: 8,
     fontFamily: fonts.serif,
     fontSize: 35,
-    lineHeight: 35,
+    lineHeight: 39,
     letterSpacing: -0.4,
     color: colors.ink,
   },
