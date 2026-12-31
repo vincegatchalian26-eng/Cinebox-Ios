@@ -3,11 +3,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ExpoScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -249,11 +248,16 @@ export default function WatchScreen() {
       }
       return;
     }
-    ExpoScreenOrientation.lockAsync(
-      fullscreen
-        ? ExpoScreenOrientation.OrientationLock.LANDSCAPE
-        : ExpoScreenOrientation.OrientationLock.PORTRAIT_UP,
-    ).catch(() => undefined);
+    // Defer the native lock off the touch-handling cycle: rotating while the tap is still
+    // being processed can abort the app on iOS.
+    const timer = setTimeout(() => {
+      ExpoScreenOrientation.lockAsync(
+        fullscreen
+          ? ExpoScreenOrientation.OrientationLock.LANDSCAPE
+          : ExpoScreenOrientation.OrientationLock.PORTRAIT_UP,
+      ).catch(() => undefined);
+    }, 120);
+    return () => clearTimeout(timer);
   }, [fullscreen]);
 
   useEffect(() => () => {
@@ -654,8 +658,6 @@ export default function WatchScreen() {
 
       <Modal
         visible={subtitlesOpen}
-        transparent
-        animationType="slide"
         onRequestClose={() => setSubtitlesOpen(false)}
       >
         <Pressable
@@ -743,8 +745,6 @@ export default function WatchScreen() {
 
       <Modal
         visible={qualityOpen}
-        transparent
-        animationType="slide"
         onRequestClose={() => setQualityOpen(false)}
       >
         <Pressable
@@ -833,10 +833,38 @@ export default function WatchScreen() {
   );
 }
 
+// In-layout sheet host. A native Modal presented while the screen is orientation-locked
+// can abort the app on iOS, so the sheets render as part of the layout instead.
+type SheetModalProps = {
+  visible: boolean;
+  transparent?: boolean;
+  animationType?: string;
+  supportedOrientations?: string[];
+  onRequestClose?: () => void;
+  children?: ReactNode;
+};
+
+function Modal({ visible, children }: SheetModalProps) {
+  if (!visible) return null;
+  return (
+    <View style={styles.overlayFill} pointerEvents="box-none">
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.white,
+  },
+  overlayFill: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 40,
   },
   topBar: {
     paddingHorizontal: 14,
