@@ -74,8 +74,8 @@ export default function LoginScreen() {
           </Text>
           <Text style={styles.sub}>
             {mode === 'create'
-              ? 'Your account and picks stay on this device only.'
-              : 'Sign in to keep your list, your picks and where you left off on every device.'}
+              ? 'Create an account, then pick your shelves. Your account and picks stay on this device.'
+              : 'Sign in once, pick your shelves, and CineBox opens on poster shelves built from what you watch.'}
           </Text>
 
           {mode === 'create' ? (
@@ -153,15 +153,16 @@ export default function LoginScreen() {
           <Pressable
             onPress={guest}
             disabled={busy}
-            accessibilityRole="button"
-            accessibilityLabel="Continue as guest"
-            style={({ pressed }) => [styles.ghost, pressed && styles.pressed]}
+            accessibilityRole="link"
+            accessibilityLabel="Skip for now and browse as guest"
+            hitSlop={10}
+            style={({ pressed }) => [styles.skip, pressed && styles.pressed]}
           >
-            <Text style={styles.ghostText}>Continue as guest</Text>
+            <Text style={styles.skipText}>Skip for now</Text>
           </Pressable>
 
           <Text style={styles.foot}>
-            Guest mode keeps your list on this phone only. CineBox does not collect, track, sell or share your data.
+            Skip keeps your shelves and list on this device only. CineBox does not collect, track, sell or share your data.
           </Text>
         </View>
       </ScrollView>
@@ -264,19 +265,17 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     color: colors.muted,
   },
-  ghost: {
-    marginTop: 14,
-    height: 54,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
+  skip: {
+    marginTop: 6,
+    alignSelf: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
   },
-  ghostText: {
-    fontFamily: fonts.bold,
-    fontSize: 16,
-    color: colors.ink,
+  skipText: {
+    fontFamily: fonts.semibold,
+    fontSize: 14,
+    color: colors.inkSoft,
+    textDecorationLine: 'underline',
   },
   foot: {
     marginTop: 18,

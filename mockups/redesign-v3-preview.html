@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CineBox — design proposal v3</title>
+<style>
+@font-face{font-family:'Archivo';src:url('native/fonts/archivo-latin-wght-normal.woff2') format('woff2');font-weight:100 900;font-display:block}
+:root{
+  --paper:#F6F1E8; --raised:#FBF8F3; --ink:#171310; --soft:#3F3832; --muted:#6E6459;
+  --line:rgba(23,19,16,.10); --line2:rgba(23,19,16,.16);
+  --red:#D91F2E; --red-deep:#B71B2A; --tile:#E11D2E; --white:#fff; --black:#070707;
+  --sys:-apple-system,BlinkMacSystemFont,'SF Pro Text','Roboto','Helvetica Neue',Arial,sans-serif;
+  --display:'Archivo','SF Pro Display','Roboto',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1720px;height:812px;overflow:hidden;background:#E9E3D8;color:var(--ink);font-family:var(--sys)}
+.frame{width:1720px;height:812px;padding:34px 42px 0;display:flex;flex-direction:column;gap:22px}
+.top{display:flex;align-items:flex-end;justify-content:space-between}
+.top h1{font-family:var(--display);font-weight:800;font-size:34px;letter-spacing:-.8px;line-height:1}
+.top p{font-size:15px;color:var(--muted);margin-top:8px}
+.spec{display:flex;gap:10px}
+.spec span{font-size:12px;font-weight:600;border:1px solid var(--line2);border-radius:999px;padding:6px 12px;background:rgba(255,255,255,.55)}
+.row{display:flex;gap:24px;align-items:flex-start}
+.col{width:310px}
+.col .cap{font-family:var(--display);font-weight:700;font-size:14px;letter-spacing:.2px;margin:0 0 8px 6px}
+.col .cap small{display:block;font-family:var(--sys);font-weight:500;font-size:12px;color:var(--muted);margin-top:2px}
+.phone{width:310px;height:672px;border-radius:36px;overflow:hidden;background:var(--paper);box-shadow:0 18px 40px rgba(31,20,14,.18),0 0 0 1px rgba(23,19,16,.10)}
+.screen{width:390px;height:844px;transform:scale(0.79487);transform-origin:top left;position:relative;overflow:hidden;background:var(--paper);padding:0 22px}
+.status{height:44px;display:flex;align-items:center;justify-content:space-between;font-family:var(--display);font-weight:700;font-size:13px}
+.status .pill{width:74px;height:22px;border-radius:999px;background:var(--ink)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{width:34px;height:34px;border-radius:8px;display:block}
+.brand b{font-family:var(--display);font-weight:800;font-size:23px;letter-spacing:-.7px}
+h2.big{font-family:var(--display);font-weight:800;font-size:34px;letter-spacing:-1.1px;line-height:1.04}
+.sub{font-size:15px;line-height:1.45;color:var(--muted);margin-top:10px}
+.field{margin-top:14px;height:54px;border-radius:14px;border:1px solid var(--line2);background:var(--raised);display:flex;align-items:center;padding:0 16px;font-size:16px;color:var(--soft)}
+.field.placeholder{color:#9A8F83}
+.btn{height:54px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:17px}
+.btn.red{background:var(--red);color:#fff;margin-top:12px}
+.btn.ghost{background:transparent;border:1px solid var(--line2);color:var(--ink);margin-top:12px}
+.link{text-align:center;font-size:14px;font-weight:600;margin-top:14px}
+.link span{color:var(--red)}
+.divider{display:flex;align-items:center;gap:12px;margin-top:18px;color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.6px;text-transform:uppercase}
+.divider:before,.divider:after{content:'';flex:1;height:1px;background:var(--line)}
+.foot{margin-top:18px;font-size:12px;line-height:1.45;color:var(--muted);text-align:center}
+/* genre picker */
+.step{display:flex;align-items:center;gap:8px;margin-top:10px}
+.step i{display:block;width:26px;height:4px;border-radius:4px;background:var(--ink)}
+.step i.dim{background:rgba(23,19,16,.16)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.genre{position:relative;height:118px;border-radius:22px;overflow:hidden;background:#2A2320}
+.genre .strip{position:absolute;inset:0;display:flex;gap:2px}
+.genre .strip img{width:34%;height:100%;object-fit:cover;flex:1;display:block}
+.genre .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,7,7,0) 28%,rgba(7,7,7,.82) 100%)}
+.genre b{position:absolute;left:12px;bottom:10px;font-family:var(--display);font-weight:800;font-size:17px;color:#fff;letter-spacing:-.3px}
+.genre .tick{position:absolute;right:8px;top:8px;width:24px;height:24px;border-radius:999px;border:1.5px solid rgba(255,255,255,.75);background:rgba(7,7,7,.25)}
+.genre.on{box-shadow:0 0 0 2.5px var(--red) inset,0 0 0 2.5px var(--red)}
+.genre.on .tick{background:var(--red);border-color:var(--red);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:800}
+.dock{position:absolute;left:0;right:0;bottom:0;padding:14px 22px 26px;background:var(--raised);border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.dock .count{font-size:14px;color:var(--muted)}
+.dock .count b{font-family:var(--display);font-weight:800;color:var(--ink)}
+.dock .btn{margin:0;padding:0 22px;height:48px;font-size:15px}
+/* home */
+.hrow{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.hicons{display:flex;gap:10px;align-items:center}
+.ic{width:38px;height:38px;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;font-size:16px}
+.av{width:38px;height:38px;border-radius:999px;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:15px}
+.shelf{margin-top:20px}
+.shelf .hd{display:flex;align-items:baseline;justify-content:space-between}
+.shelf h3{font-family:var(--display);font-weight:800;font-size:19px;letter-spacing:-.4px}
+.shelf .hd span{font-size:12px;font-weight:600;color:var(--red)}
+.cards{display:flex;gap:10px;margin-top:10px}
+.card{width:104px;flex:none}
+.card img{width:104px;height:152px;object-fit:cover;border-radius:14px;display:block}
+.card p{font-size:12.5px;font-weight:600;margin-top:6px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card small{font-size:11px;color:var(--muted)}
+.reason{margin-top:12px;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--red);background:rgba(217,31,46,.09);border-radius:999px;padding:4px 10px}
+.tabs{position:absolute;left:18px;right:18px;bottom:18px;height:64px;border-radius:999px;background:var(--raised);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-around;box-shadow:0 10px 24px rgba(31,20,14,.14)}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--muted)}
+.tab.on{color:var(--red)}
+.tab .d{width:20px;height:20px;border-radius:6px;border:2px solid currentColor;opacity:.9}
+/* player */
+.player{position:absolute;inset:0;background:var(--black);color:#fff;padding:0}
+.video{position:absolute;inset:0;overflow:hidden}
+.video img{width:100%;height:100%;object-fit:cover}
+.video.loading img{filter:blur(18px) saturate(.85) brightness(.5);transform:scale(1.18)}
+.video.playing img{filter:brightness(.82)}
+.video.loading:after{content:'';position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 45%,rgba(7,7,7,.25),rgba(7,7,7,.82))}
+.loading-anim{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+.ring{width:92px;height:92px;position:relative;display:flex;align-items:center;justify-content:center}
+.ring .track{position:absolute;inset:0;border-radius:999px;border:3px solid rgba(255,255,255,.22)}
+.ring .arc{position:absolute;inset:0;border-radius:999px;border:3px solid transparent;border-top-color:var(--red);border-right-color:var(--red);transform:rotate(28deg)}
+.ring .pulse{position:absolute;inset:10px;border-radius:999px;background:rgba(225,29,46,.22)}
+.ring img{width:44px;height:44px;border-radius:10px;position:relative;display:block}
+.loading-anim p{font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:.2px;color:rgba(255,255,255,.9)}
+.loading-anim small{font-size:12.5px;color:rgba(255,255,255,.6);margin-top:-10px}
+.pbar{position:absolute;left:0;right:0;bottom:0;padding:0 18px 26px;display:flex;flex-direction:column;gap:12px}
+.ptop{position:absolute;left:0;right:0;top:0;padding:52px 18px 0;display:flex;align-items:center;justify-content:space-between}
+.ptop .ttl{font-family:var(--display);font-weight:800;font-size:17px;letter-spacing:-.3px}
+.ptop .ep{font-size:12px;color:rgba(255,255,255,.7);margin-top:2px}
+.pbtns{display:flex;gap:8px}
+.pchip{height:36px;padding:0 13px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);display:flex;align-items:center;font-family:var(--display);font-weight:700;font-size:12.5px;letter-spacing:.3px}
+.pchip.red{background:var(--red);border-color:var(--red)}
+.play{position:absolute;left:50%;top:50%;width:72px;height:72px;margin:-36px 0 0 -36px;border-radius:999px;background:rgba(7,7,7,.45);border:1px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center}
+.play .tri{width:0;height:0;border-left:20px solid #fff;border-top:12px solid transparent;border-bottom:12px solid transparent;margin-left:5px}
+.next{position:absolute;right:14px;top:50%;transform:translateY(-50%);width:118px;border-radius:14px;overflow:hidden;background:rgba(7,7,7,.55);border:1px solid rgba(255,255,255,.24);padding-bottom:8px}
+.next img{width:100%;height:66px;object-fit:cover;display:block}
+.next b{display:block;font-family:var(--display);font-weight:700;font-size:11.5px;padding:7px 8px 0}
+.next span{display:block;font-size:10.5px;color:rgba(255,255,255,.65);padding:0 8px}
+.seek{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:600;color:rgba(255,255,255,.85)}
+.seek .bar{flex:1;height:5px;border-radius:999px;background:rgba(255,255,255,.25);position:relative}
+.seek .bar i{position:absolute;left:0;top:0;bottom:0;width:38%;background:var(--red);border-radius:999px}
+.seek .bar b{position:absolute;left:38%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:999px;background:#fff}
+.pbottom{display:flex;justify-content:space-between;align-items:center}
+.pbottom .set{display:flex;gap:8px}
+.pnote{position:absolute;left:16px;right:16px;bottom:96px;border-radius:14px;background:rgba(7,7,7,.62);border:1px solid rgba(255,255,255,.18);padding:10px 12px;font-size:11.5px;color:rgba(255,255,255,.82);line-height:1.4}
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="top">
+    <div>
+      <h1>CineBox — design proposal</h1>
+      <p>Your tile logo stays. Archivo for headings and the wordmark, system font for everything you tap and read. Red on paper, black room for playback.</p>
+    </div>
+    <div class="spec">
+      <span>Archivo 800 · display</span><span>SF Pro / Roboto · UI</span><span>Red #D91F2E</span><span>Radii 14 / 22</span>
+    </div>
+  </div>
+
+  <div class="row">
+    <!-- 1. On-open sign in -->
+    <div class="col">
+      <div class="cap">1 · On open<small>Sign in first, every cold start</small></div>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span class="pill"></span></div>
+        <div class="brand"><img src="../public/icons/icon-512.png" alt=""><b>CineBox</b></div>
+        <h2 class="big" style="margin-top:52px">Welcome back.</h2>
+        <p class="sub">Sign in to keep your list, your picks and where you left off on every device.</p>
+        <div class="field" style="margin-top:26px">Email address</div>
+        <div class="field placeholder">Password</div>
+        <div style="text-align:right;font-size:13px;font-weight:600;margin-top:10px;color:var(--soft)">Forgot password?</div>
+        <div class="btn red">Sign in</div>
+        <div class="link">New to CineBox? <span>Create account</span></div>
+        <div class="divider">or</div>
+        <div class="btn ghost">Continue as guest</div>
+        <p class="foot">Guest mode keeps your list on this phone only.</p>
+      </div></div>
+    </div>
+
+    <!-- 2. Genre picker catalog style -->
+    <div class="col">
+      <div class="cap">2 · First run, right after sign in<small>Pick genres, catalog style</small></div>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span class="pill"></span></div>
+        <div class="step"><i></i><i class="dim"></i></div>
+        <h2 class="big" style="margin-top:12px">Pick what you love.</h2>
+        <p class="sub">Choose 3 or more. Every shelf on your home screen is built from these.</p>
+        <div class="grid">
+          <div class="genre on"><div class="strip"><img src="native/assets/dune-poster.jpg" alt=""><img src="native/assets/poster-hail-mary.jpg" alt=""></div><div class="shade"></div><b>Sci-Fi</b><span class="tick">✓</span></div>
+          <div class="genre on"><div class="strip"><img src="native/assets/poster-spiderverse.jpg" alt=""><img src="native/assets/poster-avatar-aang.jpg" alt=""></div><div class="shade"></div><b>Animation</b><span class="tick">✓</span></div>
+          <div class="genre"><div class="strip"><img src="native/assets/poster-obsession.jpg" alt=""><img src="native/assets/poster-seven-havens.jpg" alt=""></div><div class="shade"></div><b>Thriller</b><span class="tick"></span></div>
+          <div class="genre on"><div class="strip"><img src="native/assets/poster-perfect-crown.jpg" alt=""><img src="native/assets/poster-irandu.jpg" alt=""></div><div class="shade"></div><b>Drama</b><span class="tick">✓</span></div>
+          <div class="genre"><div class="strip"><img src="native/assets/poster-wildwood.jpg" alt=""><img src="native/assets/poster-avatar-last.jpg" alt=""></div><div class="shade"></div><b>Adventure</b><span class="tick"></span></div>
+          <div class="genre"><div class="strip"><img src="native/assets/poster-hail-mary.jpg" alt=""><img src="native/assets/dune-poster.jpg" alt=""></div><div class="shade"></div><b>Action</b><span class="tick"></span></div>
+        </div>
+        <div class="dock"><div class="count"><b>3</b> picked</div><div class="btn red">Start watching</div></div>
+      </div></div>
+    </div>
+
+    <!-- 3. Home -->
+    <div class="col">
+      <div class="cap">3 · Home, shaped by your picks<small>Shelves named after what they picked</small></div>
+      <div class="phone"><div class="screen">
+        <div class="status"><span>9:41</span><span class="pill"></span></div>
+        <div class="hrow">
+          <div class="brand"><img src="../public/icons/icon-512.png" alt=""><b>CineBox</b></div>
+          <div class="hicons"><div class="ic">⌕</div><div class="av">J</div></div>
+        </div>
+        <div class="shelf" style="margin-top:22px">
+          <div class="hd"><h3>Because you like Sci-Fi</h3><span>See all</span></div>
+          <div class="cards">
+            <div class="card"><img src="native/assets/dune-poster.jpg" alt=""><p>Dune: Part Two</p><small>Movie · 2024</small></div>
+            <div class="card"><img src="native/assets/poster-hail-mary.jpg" alt=""><p>Hail Mary</p><small>Movie · 2026</small></div>
+            <div class="card"><img src="native/assets/poster-irandu.jpg" alt=""><p>Irandu</p><small>Movie</small></div>
+          </div>
+        </div>
+        <div class="shelf">
+          <div class="reason">● From your Animation pick</div>
+          <div class="hd" style="margin-top:8px"><h3>Animated nights</h3><span>See all</span></div>
+          <div class="cards">
+            <div class="card"><img src="native/assets/poster-spiderverse.jpg" alt=""><p>Spider-Verse</p><small>Movie</small></div>
+            <div class="card"><img src="native/assets/poster-avatar-aang.jpg" alt=""><p>Avatar: Aang</p><small>Series</small></div>
+            <div class="card"><img src="native/assets/poster-wildwood.jpg" alt=""><p>Wildwood</p><small>Movie</small></div>
+          </div>
+        </div>
+        <div class="tabs">
+          <div class="tab on"><div class="d"></div>Home</div>
+          <div class="tab"><div class="d"></div>Search</div>
+          <div class="tab"><div class="d"></div>My List</div>
+          <div class="tab"><div class="d"></div>More</div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- 4. Player loading -->
+    <div class="col">
+      <div class="cap">4 · Player while it loads<small>No controls over the loading screen</small></div>
+      <div class="phone"><div class="screen">
+        <div class="player">
+          <div class="video loading"><img src="native/assets/dune-backdrop.jpg" alt=""></div>
+          <div class="loading-anim">
+            <div class="ring"><div class="track"></div><div class="arc"></div><div class="pulse"></div><img src="../public/icons/icon-512.png" alt=""></div>
+            <p>Loading</p>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- 5. Player controls -->
+    <div class="col">
+      <div class="cap">5 · Player once it plays<small>Tap to show or hide, edge to edge</small></div>
+      <div class="phone"><div class="screen">
+        <div class="player">
+          <div class="video playing"><img src="native/assets/dune-backdrop.jpg" alt=""></div>
+          <div class="ptop">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div class="pchip" style="width:36px;padding:0;justify-content:center">‹</div>
+              <div><div class="ttl">Dune: Part Two</div><div class="ep">Movie · 2h 46m</div></div>
+            </div>
+            <div class="pbtns"><div class="pchip">HD</div><div class="pchip">CC</div></div>
+          </div>
+          <div class="play"><div class="tri"></div></div>
+          <div class="next"><img src="native/assets/poster-avatar-last.jpg" alt=""><b>Next episode</b><span>S1 · E4</span></div>
+          <div class="pbar">
+            <div class="seek"><span>1:04:12</span><div class="bar"><i></i><b></b></div><span>2:46:00</span></div>
+            <div class="pbottom">
+              <div class="set"><div class="pchip">Quality</div><div class="pchip">Subtitles</div></div>
+              <div class="pchip red">Fullscreen</div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

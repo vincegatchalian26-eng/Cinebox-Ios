@@ -697,7 +697,7 @@ const styles = StyleSheet.create({
   },
   segmentActive: {
     backgroundColor: colors.white,
-    shadowColor: '#1F140E',
+    shadowColor: '#141414',
     shadowOpacity: 0.1,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },

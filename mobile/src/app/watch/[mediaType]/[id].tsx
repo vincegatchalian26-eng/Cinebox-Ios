@@ -14,6 +14,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -73,6 +74,8 @@ function qualityDetail(height: number): string {
 
 export default function WatchScreen() {
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const sheetMaxHeight = Math.round(windowHeight * 0.82);
   const params = useLocalSearchParams<{
     mediaType?: string;
     id?: string;
@@ -400,7 +403,7 @@ export default function WatchScreen() {
         <View style={styles.loadingArea}>
           <View style={fullscreen ? styles.videoFrameFullscreen : styles.videoFrame}>
             <View style={styles.videoLoading}>
-              <LoadingMark />
+              <LoadingMark tone="dark" />
             </View>
           </View>
         </View>
@@ -445,7 +448,7 @@ export default function WatchScreen() {
               <>
                 <View style={styles.scrim} pointerEvents="none" />
                 <View style={styles.centerLayer} pointerEvents="none">
-                  <LoadingMark />
+                  <LoadingMark tone="dark" />
                 </View>
               </>
             ) : null}
@@ -676,7 +679,7 @@ export default function WatchScreen() {
           accessibilityLabel="Close subtitles"
         >
           <Pressable
-            style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}
+            style={[styles.sheet, { paddingBottom: insets.bottom + 20, maxHeight: sheetMaxHeight }]}
             onPress={(event) => event.stopPropagation()}
           >
             <View style={styles.sheetHead}>
@@ -698,117 +701,115 @@ export default function WatchScreen() {
               </Pressable>
             </View>
 
-            <Pressable
-              onPress={() => {
-                setSubtitleId(null);
-                setSubtitlesOpen(false);
-              }}
-              accessibilityRole="button"
-              accessibilityState={{ selected: !selectedTrack }}
-              accessibilityLabel="Subtitles off"
-              style={({ pressed }) => [
-                styles.trackRow,
-                !selectedTrack && styles.trackRowActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.trackRowText}>
-                <Text style={styles.trackLabel}>Off</Text>
-                <Text style={styles.trackDetail}>Hide subtitles</Text>
-              </View>
-              {!selectedTrack ? (
-                <Icon name="checkmark-circle" size={20} color={colors.red} />
-              ) : null}
-            </Pressable>
+            <ScrollView style={styles.sheetScroll} nestedScrollEnabled bounces={false}>
+              <Pressable
+                onPress={() => {
+                  setSubtitleId(null);
+                  setSubtitlesOpen(false);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: !selectedTrack }}
+                accessibilityLabel="Subtitles off"
+                style={({ pressed }) => [
+                  styles.trackRow,
+                  !selectedTrack && styles.trackRowActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={styles.trackRowText}>
+                  <Text style={styles.trackLabel}>Off</Text>
+                  <Text style={styles.trackDetail}>Hide subtitles</Text>
+                </View>
+                {!selectedTrack ? (
+                  <Icon name="checkmark-circle" size={20} color={colors.red} />
+                ) : null}
+              </Pressable>
 
-            {subtitleTracks.map((track) => {
-              const active = track.id === subtitleId;
-              return (
-                <Pressable
-                  key={track.id}
-                  onPress={() => {
-                    setSubtitleId(track.id);
-                    setSubtitlesOpen(false);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={`Subtitles ${track.label}`}
-                  style={({ pressed }) => [
-                    styles.trackRow,
-                    active && styles.trackRowActive,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <View style={styles.trackRowText}>
-                    <Text style={styles.trackLabel}>{track.label}</Text>
-                    <Text style={styles.trackDetail}>{track.language.toUpperCase()}</Text>
-                  </View>
-                  {active ? <Icon name="checkmark-circle" size={20} color={colors.red} /> : null}
-                </Pressable>
-              );
-            })}
+              {subtitleTracks.map((track) => {
+                const active = track.id === subtitleId;
+                return (
+                  <Pressable
+                    key={track.id}
+                    onPress={() => {
+                      setSubtitleId(track.id);
+                      setSubtitlesOpen(false);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`Subtitles ${track.label}`}
+                    style={({ pressed }) => [
+                      styles.trackRow,
+                      active && styles.trackRowActive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <View style={styles.trackRowText}>
+                      <Text style={styles.trackLabel}>{track.label}</Text>
+                      <Text style={styles.trackDetail}>{track.language.toUpperCase()}</Text>
+                    </View>
+                    {active ? <Icon name="checkmark-circle" size={20} color={colors.red} /> : null}
+                  </Pressable>
+                );
+              })}
 
-            {subtitleError ? <Text style={styles.subtitleError}>{subtitleError}</Text> : null}
+              {subtitleError ? <Text style={styles.subtitleError}>{subtitleError}</Text> : null}
 
-            <View style={styles.sectionLabelWrap}>
-              <Text style={styles.sectionLabel}>Size</Text>              <View style={styles.chipRow}>
-                {SUBTITLE_SIZES.map((option) => {
-                  const active = subtitleSize === option.id;
-                  return (
-                    <Pressable
-                      key={option.id}
-                      onPress={() => setSubtitleSize(option.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      accessibilityLabel={`Subtitle size ${option.label}`}
-                      style={({ pressed }) => [
-                        styles.styleChip,
-                        active && styles.styleChipActive,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={[styles.styleChipText, { fontSize: Math.min(option.fontSize, 17) }, active && styles.styleChipTextActive]}>
-                        {option.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-
-            <View style={styles.sectionLabelWrap}>
-              <Text style={styles.sectionLabel}>Background</Text>
-              <View style={styles.chipRow}>
-                {SUBTITLE_BGS.map((option) => {
-                  const active = subtitleBg === option.id;
-                  return (
-                    <Pressable
-                      key={option.id}
-                      onPress={() => setSubtitleBg(option.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      accessibilityLabel={`Subtitle background ${option.label}`}
-                      style={({ pressed }) => [
-                        styles.styleChip,
-                        styles.styleChipWide,
-                        active && styles.styleChipActive,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.stylePreview,
-                          option.color ? { backgroundColor: option.color } : null,
+              <View style={styles.sectionLabelWrap}>
+                <Text style={styles.sectionLabel}>Size</Text>              <View style={styles.chipRow}>
+                  {SUBTITLE_SIZES.map((option) => {
+                    const active = subtitleSize === option.id;
+                    return (
+                      <Pressable
+                        key={option.id}
+                        onPress={() => setSubtitleSize(option.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`Subtitle size ${option.label}`}
+                        style={({ pressed }) => [
+                          styles.styleChip,
+                          active && styles.styleChipActive,
+                          pressed && styles.pressed,
                         ]}
                       >
-                        <Text style={styles.stylePreviewText}>Aa</Text>
-                      </View>
-                      <Text style={[styles.styleChipText, active && styles.styleChipTextActive]}>{option.label}</Text>
-                    </Pressable>
-                  );
-                })}
+                        <Text style={[styles.styleChipText, { fontSize: Math.min(option.fontSize, 17) }, active && styles.styleChipTextActive]}>
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
-            </View>
+
+              <View style={styles.sectionLabelWrap}>
+                <Text style={styles.sectionLabel}>Background</Text>
+                <View style={styles.chipRow}>
+                  {SUBTITLE_BGS.map((option) => {
+                    const active = subtitleBg === option.id;
+                    return (
+                      <Pressable
+                        key={option.id}
+                        onPress={() => setSubtitleBg(option.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`Subtitle background ${option.label}`}
+                        style={({ pressed }) => [
+                          styles.styleChip,
+                          styles.styleChipWide,
+                          active && styles.styleChipActive,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <View style={styles.stylePreview}>
+                          {option.color ? <View style={[styles.stylePreviewLayer, { backgroundColor: option.color }]} /> : null}
+                          <Text style={styles.stylePreviewText}>Aa</Text>
+                        </View>
+                        <Text style={[styles.styleChipText, active && styles.styleChipTextActive]}>{option.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
@@ -823,7 +824,7 @@ export default function WatchScreen() {
           accessibilityLabel="Close quality"
         >
           <Pressable
-            style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}
+            style={[styles.sheet, { paddingBottom: insets.bottom + 20, maxHeight: sheetMaxHeight }]}
             onPress={(event) => event.stopPropagation()}
           >
             <View style={styles.sheetHead}>
@@ -845,57 +846,59 @@ export default function WatchScreen() {
               </Pressable>
             </View>
 
-            <Pressable
-              onPress={() => {
-                setPreferredHeight(null);
-                setAttempt(0);
-                setQualityOpen(false);
-              }}
-              accessibilityRole="button"
-              accessibilityState={{ selected: preferredHeight == null }}
-              accessibilityLabel="Quality auto"
-              style={({ pressed }) => [
-                styles.trackRow,
-                preferredHeight == null && styles.trackRowActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.trackRowText}>
-                <Text style={styles.trackLabel}>Auto</Text>
-                <Text style={styles.trackDetail}>Best available quality</Text>
-              </View>
-              {preferredHeight == null ? (
-                <Icon name="checkmark-circle" size={20} color={colors.red} />
-              ) : null}
-            </Pressable>
+            <ScrollView style={styles.sheetScroll} nestedScrollEnabled bounces={false}>
+              <Pressable
+                onPress={() => {
+                  setPreferredHeight(null);
+                  setAttempt(0);
+                  setQualityOpen(false);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: preferredHeight == null }}
+                accessibilityLabel="Quality auto"
+                style={({ pressed }) => [
+                  styles.trackRow,
+                  preferredHeight == null && styles.trackRowActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={styles.trackRowText}>
+                  <Text style={styles.trackLabel}>Auto</Text>
+                  <Text style={styles.trackDetail}>Best available quality</Text>
+                </View>
+                {preferredHeight == null ? (
+                  <Icon name="checkmark-circle" size={20} color={colors.red} />
+                ) : null}
+              </Pressable>
 
-            {qualityOptions.map((height) => {
-              const active = preferredHeight === height;
-              return (
-                <Pressable
-                  key={height}
-                  onPress={() => {
-                    setPreferredHeight(height);
-                    setAttempt(0);
-                    setQualityOpen(false);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={`Quality ${height}p`}
-                  style={({ pressed }) => [
-                    styles.trackRow,
-                    active && styles.trackRowActive,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <View style={styles.trackRowText}>
-                    <Text style={styles.trackLabel}>{height}p</Text>
-                    <Text style={styles.trackDetail}>{qualityDetail(height)}</Text>
-                  </View>
-                  {active ? <Icon name="checkmark-circle" size={20} color={colors.red} /> : null}
-                </Pressable>
-              );
-            })}
+              {qualityOptions.map((height) => {
+                const active = preferredHeight === height;
+                return (
+                  <Pressable
+                    key={height}
+                    onPress={() => {
+                      setPreferredHeight(height);
+                      setAttempt(0);
+                      setQualityOpen(false);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`Quality ${height}p`}
+                    style={({ pressed }) => [
+                      styles.trackRow,
+                      active && styles.trackRowActive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <View style={styles.trackRowText}>
+                      <Text style={styles.trackLabel}>{height}p</Text>
+                      <Text style={styles.trackDetail}>{qualityDetail(height)}</Text>
+                    </View>
+                    {active ? <Icon name="checkmark-circle" size={20} color={colors.red} /> : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
@@ -1278,6 +1281,7 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
+    justifyContent: 'flex-end',
     backgroundColor: colors.overlay,
   },
   sheet: {
@@ -1288,6 +1292,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderTopWidth: 1,
     borderColor: colors.line,
+    overflow: 'hidden',
+  },
+  sheetScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
   },
   sheetHead: {
     flexDirection: 'row',
@@ -1396,6 +1405,15 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: '#6B6B70',
+    overflow: 'hidden',
+  },
+  stylePreviewLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   stylePreviewText: {
     fontFamily: fonts.semibold,

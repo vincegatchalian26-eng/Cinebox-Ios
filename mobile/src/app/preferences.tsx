@@ -79,18 +79,16 @@ export default function PreferencesScreen() {
           ) : null}
         </View>
 
-        {!preferences.done ? (
-          <View style={styles.step} accessibilityElementsHidden importantForAccessibility="no">
-            <View style={[styles.stepBar, styles.stepBarOn]} />
-            <View style={styles.stepBar} />
-          </View>
-        ) : null}
-
-        <Text style={styles.heading} accessibilityRole="header">
-          {preferences.done ? 'Your picks.' : 'Pick what you love.'}
+        <Text style={styles.eyebrow} accessibilityRole="header">
+          {preferences.done ? 'Your shelves' : 'CineBox'}
+        </Text>
+        <Text style={styles.heading}>
+          {preferences.done ? 'Your shelves.' : 'Pick your shelves.'}
         </Text>
         <Text style={styles.sub}>
-          Choose {MIN_PICKS} or more. Every shelf on your home screen is built from these.
+          {preferences.done
+            ? `Add or remove genres, then save. Home reorders its shelves around ${MIN_PICKS} or more picks.`
+            : `Tap ${MIN_PICKS} genres you actually watch. Home opens to poster shelves built from those picks.`}
         </Text>
 
         {loading ? (
@@ -101,6 +99,7 @@ export default function PreferencesScreen() {
         ) : error || !data ? (
           <View style={styles.state}>
             <ErrorMessage message={error ?? 'Genres could not be loaded.'} onRetry={reload} tone="paper" />
+          <Text style={styles.stateText}>Pick your shelves again in a moment.</Text>
           </View>
         ) : tiles.length === 0 ? (
           <View style={styles.state}>
@@ -150,13 +149,19 @@ export default function PreferencesScreen() {
 
       <View style={[styles.dock, { paddingBottom: insets.bottom + 16 }]}>
         <Text style={styles.count}>
-          <Text style={styles.countNum}>{picks.length}</Text> picked
+          {enough ? (
+            <>
+              <Text style={styles.countNum}>{picks.length}</Text> picked
+            </>
+          ) : (
+            `Pick ${MIN_PICKS - picks.length} more`
+          )}
         </Text>
         <Pressable
           onPress={finish}
           disabled={!enough || saving}
           accessibilityRole="button"
-          accessibilityLabel={preferences.done ? 'Save picks' : 'Start watching'}
+          accessibilityLabel="Choose genres"
           accessibilityState={{ disabled: !enough || saving }}
           style={({ pressed }) => [
             styles.start,
@@ -164,9 +169,7 @@ export default function PreferencesScreen() {
             pressed && styles.pressed,
           ]}
         >
-          <Text style={styles.startText}>
-            {saving ? 'Saving…' : preferences.done ? 'Save picks' : 'Start watching'}
-          </Text>
+          <Text style={styles.startText}>{saving ? 'Saving…' : 'Choose genres'}</Text>
         </Pressable>
       </View>
     </View>
@@ -183,22 +186,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  step: {
-    flexDirection: 'row',
-    gap: 6,
-    marginTop: 20,
-  },
-  stepBar: {
-    width: 26,
-    height: 4,
-    borderRadius: 4,
-    backgroundColor: colors.lineStrong,
-  },
-  stepBarOn: {
-    backgroundColor: colors.ink,
+  eyebrow: {
+    marginTop: 26,
+    fontFamily: fonts.bold,
+    fontSize: 12,
+    letterSpacing: 1.8,
+    textTransform: 'uppercase',
+    color: colors.red,
   },
   heading: {
-    marginTop: 12,
+    marginTop: 8,
     fontFamily: fonts.serif,
     fontSize: 34,
     lineHeight: 37,

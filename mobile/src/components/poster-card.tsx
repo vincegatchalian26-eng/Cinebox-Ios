@@ -56,7 +56,9 @@ export function PosterCard({ item, width, tone = 'paper', onRemove }: PosterCard
             </View>
           ) : null}
         </View>
-        <Text style={[styles.title, night && styles.titleNight]}>{item.title}</Text>
+        <Text style={[styles.title, night && styles.titleNight]} numberOfLines={2}>
+          {item.title}
+        </Text>
         {meta ? (
           <Text style={[styles.meta, night && styles.metaNight]} numberOfLines={1}>
             {meta}

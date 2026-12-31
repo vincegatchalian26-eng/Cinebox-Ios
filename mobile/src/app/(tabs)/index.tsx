@@ -12,7 +12,7 @@ import { TAB_BAR_CLEARANCE } from '../../components/glass-tab-bar';
 import { ErrorMessage, SkeletonBlock } from '../../components/ui';
 import { useAccount } from '../../lib/account';
 import { assetUrl, getDetails, getHome } from '../../lib/api';
-import { adaptHome } from '../../lib/genres';
+import { adaptHome, genreName } from '../../lib/genres';
 import { usePreferences } from '../../lib/preferences';
 import { displayCertification } from '../../lib/rating';
 import { formatRating, formatRuntime, formatYear, mediaLabel } from '../../lib/format';
@@ -44,6 +44,21 @@ export default function HomeScreen() {
     }
     return { home, featured, details };
   }, []);
+
+  const shelves = data ? adaptHome(data.home, preferences.picks) : [];
+  const pickShelves = shelves.filter((shelf) => shelf.id.startsWith('pick-'));
+  const restShelves = shelves.filter((shelf) => !shelf.id.startsWith('pick-'));
+  const pickedNames = preferences.picks.map(genreName).filter((name): name is string => Boolean(name));
+
+  const rail = (shelf: Shelf) => (
+    <PosterRail
+      key={shelf.id}
+      title={shelf.title}
+      items={shelf.items}
+      fit={shelf.id.startsWith('pick-')}
+      onSeeAll={() => router.push({ pathname: '/browse', params: { kind: shelfKind(shelf) } })}
+    />
+  );
 
   return (
     <View style={styles.screen}>
@@ -86,28 +101,62 @@ export default function HomeScreen() {
           <ErrorMessage message={error ?? 'Something went wrong.'} onRetry={reload} />
         ) : (
           <>
-            <View style={styles.main}>
-              <Text style={styles.headline} accessibilityRole="header">
-                Watch what{'\n'}
-                <Text style={styles.headlineAccent}>catches</Text> you.
-              </Text>
-              <FeaturedCard
-                featured={data.featured}
-                details={data.details}
-                saved={saved.isSaved(data.featured.mediaType, data.featured.id)}
-                onToggleSaved={() => saved.toggleSaved(data.featured)}
-              />
-            </View>
+            {pickedNames.length > 0 ? (
+              <>
+                <View style={styles.main}>
+                  <Text style={styles.eyebrow}>Picked for you</Text>
+                  <Text style={styles.headline} accessibilityRole="header">
+                    Your <Text style={styles.headlineAccent}>shelves</Text>.
+                  </Text>
+                  <View style={styles.picksRow}>
+                    {pickedNames.map((name) => (
+                      <View key={name} style={styles.genreChip}>
+                        <Text style={styles.genreChipText}>{name}</Text>
+                      </View>
+                    ))}
+                    <Pressable
+                      onPress={() => router.push('/preferences')}
+                      accessibilityRole="button"
+                      accessibilityLabel="Edit genres"
+                      hitSlop={8}
+                      style={({ pressed }) => [styles.editPicks, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.editPicksText}>Edit genres</Text>
+                    </Pressable>
+                  </View>
+                </View>
 
-            {adaptHome(data.home, preferences.picks).map((shelf) => (
-              <PosterRail
-                key={shelf.id}
-                title={shelf.title}
-                items={shelf.items}
-                fit={shelf.id.startsWith('pick-')}
-                onSeeAll={() => router.push({ pathname: '/browse', params: { kind: shelfKind(shelf) } })}
-              />
-            ))}
+                {pickShelves.map(rail)}
+
+                <View style={styles.featuredWrap}>
+                  <Text style={styles.sectionLabel}>Featured tonight</Text>
+                  <FeaturedCard
+                    featured={data.featured}
+                    details={data.details}
+                    saved={saved.isSaved(data.featured.mediaType, data.featured.id)}
+                    onToggleSaved={() => saved.toggleSaved(data.featured)}
+                  />
+                </View>
+
+                {restShelves.map(rail)}
+              </>
+            ) : (
+              <>
+                <View style={styles.main}>
+                  <Text style={styles.headline} accessibilityRole="header">
+                    Watch what{'\n'}
+                    <Text style={styles.headlineAccent}>catches</Text> you.
+                  </Text>
+                  <FeaturedCard
+                    featured={data.featured}
+                    details={data.details}
+                    saved={saved.isSaved(data.featured.mediaType, data.featured.id)}
+                    onToggleSaved={() => saved.toggleSaved(data.featured)}
+                  />
+                </View>
+                {shelves.map(rail)}
+              </>
+            )}
           </>
         )}
       </ScrollView>
@@ -303,6 +352,57 @@ const styles = StyleSheet.create({
   },
   main: {
     paddingHorizontal: spacing.xl,
+  },
+  eyebrow: {
+    marginTop: 22,
+    fontFamily: fonts.bold,
+    fontSize: 12,
+    letterSpacing: 1.8,
+    textTransform: 'uppercase',
+    color: colors.red,
+  },
+  picksRow: {
+    marginTop: 12,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 7,
+  },
+  genreChip: {
+    height: 30,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.paper,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  genreChipText: {
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+    color: colors.ink,
+  },
+  editPicks: {
+    height: 30,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editPicksText: {
+    fontFamily: fonts.bold,
+    fontSize: 13,
+    color: colors.redDeep,
+  },
+  featuredWrap: {
+    marginTop: 26,
+  },
+  sectionLabel: {
+    paddingHorizontal: spacing.xl,
+    fontFamily: fonts.bold,
+    fontSize: 18,
+    letterSpacing: -0.2,
+    color: colors.ink,
   },
   headline: {
     marginTop: 7,

@@ -2,10 +2,11 @@ import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { BootLoading } from '../components/boot-loading';
 import { AccountProvider, useAccount } from '../lib/account';
 import { PreferencesProvider, usePreferences } from '../lib/preferences';
 import { SavedProvider } from '../lib/saved';
@@ -27,46 +28,51 @@ export default function RootLayout() {
     'Archivo-800': require('../../assets/fonts/Archivo-800.ttf'),
   });
 
+  const fontsReady = Boolean(loaded || error);
+  const [bootDone, setBootDone] = useState(false);
+  const finishBoot = useCallback(() => setBootDone(true), []);
+
   useEffect(() => {
-    if (loaded || error) {
+    if (fontsReady) {
       SplashScreen.hideAsync().catch(() => undefined);
     }
-  }, [loaded, error]);
-
-  if (!loaded && !error) return null;
+  }, [fontsReady]);
 
   return (
     <SafeAreaProvider>
-      <SavedProvider>
-        <AccountProvider>
-          <PreferencesProvider>
-            <SubtitleStyleProvider>
-              <SessionGate />
-              <View style={styles.page}>
-                <View style={[styles.shell, isWatch && styles.shellFull]}>
-                  <StatusBar style="dark" />
-                  <Stack
-                    screenOptions={{
-                      headerShown: false,
-                      contentStyle: { backgroundColor: colors.paper },
-                      animation: 'slide_from_right',
-                    }}
-                  >
-                    <Stack.Screen name="(tabs)" />
-                    <Stack.Screen name="title/[mediaType]/[id]" />
-                    <Stack.Screen name="watch/[mediaType]/[id]" options={{ animation: 'fade', contentStyle: { backgroundColor: colors.black } }} />
-                    <Stack.Screen name="browse" />
-                    <Stack.Screen name="login" />
-                    <Stack.Screen name="preferences" options={{ animation: 'fade' }} />
-                    <Stack.Screen name="whats-new" options={{ animation: 'fade' }} />
-                    <Stack.Screen name="+not-found" />
-                  </Stack>
+      {fontsReady ? (
+        <SavedProvider>
+          <AccountProvider>
+            <PreferencesProvider>
+              <SubtitleStyleProvider>
+                <SessionGate />
+                <View style={styles.page}>
+                  <View style={[styles.shell, isWatch && styles.shellFull]}>
+                    <StatusBar style="dark" />
+                    <Stack
+                      screenOptions={{
+                        headerShown: false,
+                        contentStyle: { backgroundColor: colors.paper },
+                        animation: 'slide_from_right',
+                      }}
+                    >
+                      <Stack.Screen name="(tabs)" />
+                      <Stack.Screen name="title/[mediaType]/[id]" />
+                      <Stack.Screen name="watch/[mediaType]/[id]" options={{ animation: 'fade', contentStyle: { backgroundColor: colors.black } }} />
+                      <Stack.Screen name="browse" />
+                      <Stack.Screen name="login" />
+                      <Stack.Screen name="preferences" options={{ animation: 'fade' }} />
+                      <Stack.Screen name="whats-new" options={{ animation: 'fade' }} />
+                      <Stack.Screen name="+not-found" />
+                    </Stack>
+                  </View>
                 </View>
-              </View>
-            </SubtitleStyleProvider>
-          </PreferencesProvider>
-        </AccountProvider>
-      </SavedProvider>
+              </SubtitleStyleProvider>
+            </PreferencesProvider>
+          </AccountProvider>
+        </SavedProvider>
+      ) : null}
+      {!bootDone ? <BootLoading ready={fontsReady} onDone={finishBoot} /> : null}
     </SafeAreaProvider>
   );
 }
@@ -112,7 +118,7 @@ function SessionGate() {
         if (route !== 'login') router.replace('/login');
         return;
       }
-      if (account.profile && !preferences.done) {
+      if ((account.profile || account.guest) && !preferences.done) {
         if (route !== 'preferences') router.replace('/preferences');
         return;
       }
@@ -125,6 +131,7 @@ function SessionGate() {
     account.ready,
     account.signedIn,
     account.profile,
+    account.guest,
     preferences.ready,
     preferences.done,
     versionReady,

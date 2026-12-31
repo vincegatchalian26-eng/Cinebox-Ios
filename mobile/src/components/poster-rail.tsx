@@ -20,6 +20,7 @@ export function PosterRail({ title, items, onSeeAll, tone = 'paper', cardWidth =
   if (!items.length) return null;
   const fadeColor = night ? colors.black : colors.paper;
   const fitWidth = Math.max(88, (Math.min(width, 480) - 40 - 24) / 3);
+  const grid = fit || width >= 700;
   return (
     <View style={styles.section}>
       <View style={styles.head}>
@@ -36,7 +37,7 @@ export function PosterRail({ title, items, onSeeAll, tone = 'paper', cardWidth =
           </Pressable>
         ) : null}
       </View>
-      {fit ? (
+      {grid ? (
         <View style={styles.fitRow}>
           {items.slice(0, 3).map((item) => (
             <PosterCard key={`${item.mediaType}-${item.id}`} item={item} width={fitWidth} tone={tone} />
