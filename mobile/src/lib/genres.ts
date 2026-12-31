@@ -80,7 +80,10 @@ export function adaptHome(home: HomeData, picks: number[]): Shelf[] {
   for (const genre of picks) {
     const name = genreName(genre);
     if (!name) continue;
-    const items = titles.filter((title) => genreIds(title).includes(genre)).slice(0, 3);
+    const items = titles
+      .filter((title) => genreIds(title).includes(genre))
+      .sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0) || (b.rating ?? 0) - (a.rating ?? 0))
+      .slice(0, 3);
     if (items.length) {
       tasteShelves.push({ id: `pick-${genre}`, title: `Because you like ${name}`, items });
     }

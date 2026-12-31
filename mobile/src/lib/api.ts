@@ -136,6 +136,19 @@ export function relatedTo(details: Details, catalogue: TitleSummary[], limit = 1
     .slice(0, limit);
 }
 
+export async function getSimilar(mediaType: MediaType, id: number | string): Promise<TitleSummary[]> {
+  const data = await requestJson<{ items?: TitleSummary[] }>(
+    `/api/cinebox/similar?mediaType=${encodeURIComponent(mediaType)}&id=${encodeURIComponent(String(id))}`,
+  );
+  const seen = new Set<string>();
+  return (data.items ?? []).filter((item) => {
+    const key = `${item.mediaType}-${item.id}`;
+    if (seen.has(key) || !item.poster) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export async function getSeason(
   mediaType: MediaType,
   id: number | string,

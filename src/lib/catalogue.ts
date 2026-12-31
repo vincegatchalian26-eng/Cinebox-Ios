@@ -1,4 +1,4 @@
-import { mapSummary, searchUpstream, UPSTREAM_BASE } from "./cinebox";
+import { mapSummary, searchUpstream, UPSTREAM_BASE, upstreamJson } from "./cinebox";
 import { SITE_COPY, type SiteCopy } from "./site-copy";
 import { getTmdbCataloguePool, getTmdbNewMovies, getTmdbPlayingNow, getTmdbUpdatedShows, hasTmdbKey } from "./tmdb";
 import type { CatalogueKind, MediaType, Shelf, TitleSummary } from "./types";
@@ -134,6 +134,24 @@ function sortByRating(items: TitleSummary[]): TitleSummary[] {
   });
 }
 
+function freshnessBucket(item: TitleSummary, currentYear: number): number {
+  const year = Number(item.year) || 0;
+  if (year >= currentYear - 1) return 0;
+  if (year >= currentYear - 2) return 1;
+  if (year >= currentYear - 5) return 2;
+  return 3;
+}
+
+function sortTrending(items: TitleSummary[], currentYear = new Date().getFullYear()): TitleSummary[] {
+  return [...items].sort((a, b) => {
+    const bucket = freshnessBucket(a, currentYear) - freshnessBucket(b, currentYear);
+    if (bucket !== 0) return bucket;
+    const score = b.rating - a.rating;
+    if (Math.abs(score) > 0.001) return score;
+    return b.year.localeCompare(a.year);
+  });
+}
+
 function titleKey(title: string): string {
   return title.trim().toLowerCase();
 }
@@ -260,8 +278,8 @@ export async function getCatalogue(kind: CatalogueKind): Promise<TitleSummary[]>
   }
 
   const baseMovies = pool.filter((item) => item.mediaType === "movie" && item.rating >= 6);
-  const movies = sortByRating(baseMovies);
-  const shows = sortByRating(pool.filter((item) => item.mediaType === "tv" && item.rating >= 6.2));
+  const movies = sortTrending(baseMovies);
+  const shows = sortTrending(pool.filter((item) => item.mediaType === "tv" && item.rating >= 6.2));
 
   if (kind === "movie") {
     if (!hasTmdbKey()) return movies;
@@ -299,7 +317,7 @@ export async function getCatalogue(kind: CatalogueKind): Promise<TitleSummary[]>
     return merged;
   }
 
-  const trending = sortByRating(pool.filter((item) => item.rating >= 6.8));
+  const trending = sortTrending(pool.filter((item) => item.rating >= 6.8));
   return trending.slice(0, 220);
 }
 
@@ -329,24 +347,33 @@ export async function getHomeData(): Promise<HomeData> {
     });
 
   const freshMovies = freshFromTmdb.length > 0 ? freshFromTmdb : newestFirst(movies);
-  const playing = playingFromTmdb.length > 0 ? playingFromTmdb : newestFirst(all);
+  const trendingAll = sortTrending(all);
+  const playing = playingFromTmdb.length > 0 ? playingFromTmdb : trendingAll;
+  const trendingMovies = sortTrending(movies);
+  const trendingShows = sortTrending(shows);
+  const trendingAnimation = sortTrending(animation);
 
-  const featured = pickTitle(all, ["Dune: Part Two", "Dune", "The Odyssey"], 0)!;
-  const supportCandidates = [
-    pickTitle(all, ["The Odyssey", "Project Hail Mary", "Avengers: Doomsday"], 1),
-    pickTitle(all, ["Arcane", "Breaking Bad", "The Pitt"], 2),
-    pickTitle(all, ["The Wild Robot", "Inside Out 2", "Spider-Man: Across the Spider-Verse"], 3),
-  ].filter((item): item is TitleSummary => Boolean(item));
+  const featured = playing[0] ?? trendingAll[0];
+  const supporting: TitleSummary[] = [];
   const seen = new Set<string>([keyOf(featured)]);
-  const supporting = supportCandidates.filter((item) => {
-    const key = keyOf(item);
-    if (seen.has(key)) return false;
+  const supportPool = [
+    trendingShows[0],
+    trendingMovies.find((item) => item.id !== featured.id),
+    trendingAnimation[0],
+    ...playing.slice(1, 6),
+    ...trendingAll.slice(1, 6),
+  ];
+  for (const candidate of supportPool) {
+    if (!candidate) continue;
+    const key = keyOf(candidate);
+    if (seen.has(key)) continue;
     seen.add(key);
-    return true;
-  });
+    supporting.push(candidate);
+    if (supporting.length >= 3) break;
+  }
 
-  const movieTop = movies.slice(0, 16);
-  const showTop = shows.slice(0, 16);
+  const movieTop = trendingMovies.slice(0, 16);
+  const showTop = trendingShows.slice(0, 16);
 
   return {
     hero: { featured, supporting },
@@ -354,8 +381,8 @@ export async function getHomeData(): Promise<HomeData> {
     shelves: [
       {
         id: "trending",
-        title: "Playing everywhere this week",
-        description: "Updated weekly with the newest films and series now playing.",
+        title: "Trending this week",
+        description: "The newest films and series everyone is watching right now.",
         href: "/catalogue",
         items: playing.slice(0, 14),
       },
@@ -392,8 +419,74 @@ export async function getHomeData(): Promise<HomeData> {
         title: "Animation, in full colour",
         description: "Hand-drawn, computer-drawn and everything in between.",
         href: "/animation",
-        items: animation.slice(0, 14),
+        items: trendingAnimation.slice(0, 14),
       },
     ],
   };
+}
+
+interface RawRecommendationsResponse {
+  items?: Array<Parameters<typeof mapSummary>[0]>;
+}
+
+function sharedGenreCount(item: TitleSummary, genres: number[]): number {
+  if (!genres.length) return 0;
+  const own = new Set(item.genres.filter((id) => typeof id === "number"));
+  let shared = 0;
+  for (const id of genres) if (own.has(id)) shared += 1;
+  return shared;
+}
+
+const similarCache = new Map<string, { at: number; items: TitleSummary[] }>();
+const SIMILAR_TTL_MS = 10 * 60 * 1000;
+
+export async function getSimilarTitles(mediaType: MediaType, id: number, limit = 12): Promise<TitleSummary[]> {
+  const cacheKey = `${mediaType}:${id}`;
+  const cached = similarCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < SIMILAR_TTL_MS) return cached.items;
+  const currentYear = new Date().getFullYear();
+  const poolPromise = getPool().catch(() => [] as TitleSummary[]);
+  const recPromise = upstreamJson<RawRecommendationsResponse>("/api/recommendations", { tmdbId: id, mediaType }, { timeoutMs: 3500 })
+    .then((raw) => (raw.items || []).map(mapSummary).filter((item): item is TitleSummary => Boolean(item)))
+    .catch(() => [] as TitleSummary[]);
+  const recTimeout = new Promise<TitleSummary[]>((resolve) => setTimeout(() => resolve([]), 3500));
+  const [pool, recommendations] = await Promise.all([poolPromise, Promise.race([recPromise, recTimeout])]);
+  const currentKey = `${mediaType}:${id}`;
+  const currentGenres = pool.find((item) => keyOf(item) === currentKey)?.genres ?? [];
+  const recKeys = new Set(recommendations.map(keyOf));
+  const candidates = new Map<string, TitleSummary>();
+  for (const item of [...recommendations, ...pool]) {
+    if (!item.poster || !Number.isFinite(item.id)) continue;
+    const key = keyOf(item);
+    if (key === currentKey || candidates.has(key)) continue;
+    const relevant = recKeys.has(key) || (currentGenres.length > 0 && sharedGenreCount(item, currentGenres) > 0);
+    if (!relevant) continue;
+    candidates.set(key, item);
+  }
+  if (candidates.size === 0) return [];
+  const seed = Number.isFinite(id) ? Math.abs(Math.trunc(id)) : 0;
+  const scored = [...candidates.values()].map((item) => {
+    const overlap = sharedGenreCount(item, currentGenres);
+    const fresh = freshnessBucket(item, currentYear);
+    const freshnessBonus = fresh === 0 ? 30 : fresh === 1 ? 15 : fresh === 2 ? 4 : 0;
+    const recBonus = recKeys.has(keyOf(item)) ? 6 : 0;
+    const rotate = ((item.id * 31 + seed) % 13) * 0.05;
+    return { item, score: overlap * 40 + freshnessBonus + recBonus + item.rating + rotate };
+  });
+  scored.sort((a, b) => {
+    const diff = b.score - a.score;
+    if (Math.abs(diff) > 0.0001) return diff;
+    return a.item.id - b.item.id;
+  });
+  const picks: TitleSummary[] = [];
+  const seen = new Set<string>();
+  for (const { item } of scored) {
+    const key = keyOf(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    picks.push(item);
+    if (picks.length >= limit) break;
+  }
+  similarCache.set(cacheKey, { at: Date.now(), items: picks });
+  return picks;
 }

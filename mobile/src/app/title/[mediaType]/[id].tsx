@@ -19,19 +19,18 @@ import { PosterCard } from '../../../components/poster-card';
 import { ErrorMessage, SkeletonBlock } from '../../../components/ui';
 import {
   assetUrl,
-  getCatalogue,
   getDetails,
   getSeason,
+  getSimilar,
   getStream,
   mediaUrl,
-  relatedTo,
 } from '../../../lib/api';
 import { bestCandidate } from '../../../lib/stream';
 import { displayCertification } from '../../../lib/rating';
 import { formatRating, formatRuntime, formatYear, mediaLabel } from '../../../lib/format';
 import { useSaved } from '../../../lib/saved';
 import { colors, fonts, layout, radii, spacing } from '../../../lib/theme';
-import type { Details, MediaType } from '../../../lib/types';
+import type { Details, MediaType, TitleSummary } from '../../../lib/types';
 import { useAsync } from '../../../lib/use-async';
 
 type TabKey = 'story' | 'episodes' | 'cast' | 'more';
@@ -49,15 +48,28 @@ export default function TitleScreen() {
   const cardWidth = (contentWidth - spacing.md) / 2;
 
   const { data, error, loading, reload } = useAsync(async () => {
-    const [details, catalogue] = await Promise.all([
-      getDetails(mediaType, id),
-      getCatalogue('all').catch(() => []),
-    ]);
-    return { details, related: relatedTo(details, catalogue, 12) };
+    const details = await getDetails(mediaType, id);
+    return { details };
+  }, [mediaType, id]);
+
+  const [similar, setSimilar] = useState<TitleSummary[]>([]);
+  useEffect(() => {
+    let alive = true;
+    setSimilar([]);
+    getSimilar(mediaType, id)
+      .then((items) => {
+        if (alive) setSimilar(items);
+      })
+      .catch(() => {
+        if (alive) setSimilar([]);
+      });
+    return () => {
+      alive = false;
+    };
   }, [mediaType, id]);
 
   const details = data?.details ?? null;
-  const related = data?.related ?? [];
+  const related = similar;
   const isTv = mediaType === 'tv';
   const seasons = details?.seasons ?? [];
   const firstSeason = seasons[0]?.number ?? 1;

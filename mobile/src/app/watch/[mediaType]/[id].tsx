@@ -26,12 +26,11 @@ import { PosterRail } from '../../../components/poster-rail';
 import { ErrorMessage } from '../../../components/ui';
 import {
   assetUrl,
-  getCatalogue,
   getDetails,
   getSeason,
+  getSimilar,
   getStream,
   mediaUrl,
-  relatedTo,
 } from '../../../lib/api';
 import {
   formatClock,
@@ -54,7 +53,7 @@ import {
   type SubtitleSize,
 } from '../../../lib/subtitle-style';
 import { colors, fonts, radii, spacing } from '../../../lib/theme';
-import type { StreamCandidate, SubtitleTrack } from '../../../lib/types';
+import type { StreamCandidate, SubtitleTrack, TitleSummary } from '../../../lib/types';
 import { useAsync } from '../../../lib/use-async';
 
 const SKIP_SECONDS = 15;
@@ -116,10 +115,9 @@ export default function WatchScreen() {
   const saved = useSaved();
 
   const { data, error, loading, reload } = useAsync(async () => {
-    const [details, stream, catalogue] = await Promise.all([
+    const [details, stream] = await Promise.all([
       getDetails(mediaType, id),
       getStream(mediaType, id, season, episode),
-      getCatalogue('all').catch(() => []),
     ]);
     const candidates = stream.candidates ?? [];
     if (!candidates.length) throw new Error(stream.error || 'No playable source was found for this title.');
@@ -127,9 +125,24 @@ export default function WatchScreen() {
       details,
       candidates,
       subtitles: stream.subtitles ?? [],
-      related: relatedTo(details, catalogue, 12),
     };
   }, [mediaType, id, season, episode]);
+
+  const [related, setRelated] = useState<TitleSummary[]>([]);
+  useEffect(() => {
+    let alive = true;
+    setRelated([]);
+    getSimilar(mediaType, id)
+      .then((items) => {
+        if (alive) setRelated(items);
+      })
+      .catch(() => {
+        if (alive) setRelated([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [mediaType, id]);
 
   const [attempt, setAttempt] = useState(0);
   const [subtitlesOpen, setSubtitlesOpen] = useState(false);
@@ -688,8 +701,8 @@ export default function WatchScreen() {
                 </Text>
               </View>
 
-              {data.related.length ? (
-                <PosterRail title="More like this" items={data.related} tone="paper" />
+              {related.length ? (
+                <PosterRail title="More like this" items={related} tone="paper" />
               ) : null}
             </>
           ) : null}

@@ -1,4 +1,8 @@
-import { getCatalogue, getHomeData } from "./catalogue";
+import {
+  getCatalogue,
+  getHomeData,
+  getSimilarTitles,
+} from "./catalogue";
 import {
   getDetailsUpstream,
   getSeasonUpstream,
@@ -151,8 +155,22 @@ async function handleHome(): Promise<Response> {
   }
 }
 
-async function handleDetails(params: URLSearchParams): Promise<Response> {
+async function handleSimilar(params: URLSearchParams): Promise<Response> {
   const mediaType = normalizeMediaType(params.get("mediaType"));
+  const id = Number(params.get("id"));
+  if (!mediaType || !Number.isInteger(id) || id <= 0) {
+    return json({ error: "A valid title is required." }, 400);
+  }
+  try {
+    const items = await getSimilarTitles(mediaType, id, 12);
+    return json({ items });
+  } catch (error) {
+    console.warn("Similar lookup failed", error);
+    return json({ items: [] });
+  }
+}
+
+async function handleDetails(params: URLSearchParams): Promise<Response> {  const mediaType = normalizeMediaType(params.get("mediaType"));
   const id = Number(params.get("id"));
 
   if (!mediaType || !Number.isInteger(id) || id <= 0) {
@@ -421,6 +439,8 @@ async function routeCineboxRequest(request: Request): Promise<Response> {
       return handleCatalogue(params);
     case "details":
       return handleDetails(params);
+    case "similar":
+      return handleSimilar(params);
     case "search":
       return handleSearch(params);
     case "season":
