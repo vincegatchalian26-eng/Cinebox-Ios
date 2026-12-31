@@ -2,7 +2,7 @@ import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -11,6 +11,7 @@ import { PreferencesProvider, usePreferences } from '../lib/preferences';
 import { SavedProvider } from '../lib/saved';
 import { SubtitleStyleProvider } from '../lib/subtitle-style';
 import { colors, layout, shadows } from '../lib/theme';
+import { CURRENT_VERSION, readSeenVersion } from '../lib/whats-new';
 import '../global.css';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -57,6 +58,7 @@ export default function RootLayout() {
                     <Stack.Screen name="browse" />
                     <Stack.Screen name="login" />
                     <Stack.Screen name="preferences" options={{ animation: 'fade' }} />
+                    <Stack.Screen name="whats-new" options={{ animation: 'fade' }} />
                     <Stack.Screen name="+not-found" />
                   </Stack>
                 </View>
@@ -75,19 +77,61 @@ function SessionGate() {
   const segments = useSegments() as string[];
   const router = useRouter();
   const route = segments[0];
+  const [versionReady, setVersionReady] = useState(false);
+  const [versionSeen, setVersionSeen] = useState(false);
 
   useEffect(() => {
-    if (!account.ready || !preferences.ready) return;
-    if (!account.signedIn) {
-      if (route !== 'login') router.replace('/login');
-      return;
-    }
-    if (account.profile && !preferences.done) {
-      if (route !== 'preferences') router.replace('/preferences');
-      return;
-    }
-    if (route === 'login') router.replace('/');
-  }, [account.ready, account.signedIn, account.profile, preferences.ready, preferences.done, route, router]);
+    let alive = true;
+    readSeenVersion()
+      .then((seen) => {
+        if (alive) setVersionSeen(seen === CURRENT_VERSION);
+      })
+      .finally(() => {
+        if (alive) setVersionReady(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!account.ready || !preferences.ready || !versionReady) return;
+    let cancelled = false;
+    (async () => {
+      if (!versionSeen) {
+        const seen = (await readSeenVersion()) === CURRENT_VERSION;
+        if (cancelled) return;
+        if (seen) {
+          setVersionSeen(true);
+        } else if (route !== 'whats-new') {
+          router.replace('/whats-new');
+        }
+        return;
+      }
+      if (!account.signedIn) {
+        if (route !== 'login') router.replace('/login');
+        return;
+      }
+      if (account.profile && !preferences.done) {
+        if (route !== 'preferences') router.replace('/preferences');
+        return;
+      }
+      if (route === 'login') router.replace('/');
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    account.ready,
+    account.signedIn,
+    account.profile,
+    preferences.ready,
+    preferences.done,
+    versionReady,
+    versionSeen,
+    route,
+    router,
+  ]);
 
   return null;
 }

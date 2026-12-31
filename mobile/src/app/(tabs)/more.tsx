@@ -193,6 +193,25 @@ export default function MoreScreen() {
           ) : null}
         </View>
 
+        <Text style={styles.kicker}>About</Text>
+        <View style={styles.card}>
+          <Pressable
+            onPress={() => router.push('/whats-new')}
+            accessibilityRole="button"
+            accessibilityLabel={`What's new in version ${version}`}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
+            <View style={styles.rowIcon}>
+              <Icon name="newspaper-outline" size={19} color={colors.redDeep} />
+            </View>
+            <View style={styles.rowText}>
+              <Text style={styles.rowLabel}>What&apos;s new</Text>
+              <Text style={styles.rowDetail}>See what changed in version {version}</Text>
+            </View>
+            <Icon name="chevron-forward" size={18} color={colors.faint} />
+          </Pressable>
+        </View>
+
         <Text style={styles.footnote}>CineBox {version} · iPhone edition</Text>
       </ScrollView>
     </View>
@@ -294,8 +313,8 @@ const styles = StyleSheet.create({
   footnote: {
     marginTop: 26,
     textAlign: 'center',
-    fontFamily: fonts.medium,
+    fontFamily: fonts.semibold,
     fontSize: 12,
-    color: colors.faint,
+    color: colors.muted,
   },
 });
