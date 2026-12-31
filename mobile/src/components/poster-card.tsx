@@ -6,6 +6,7 @@ import { assetUrl } from '../lib/api';
 import { formatRating, formatYear, mediaLabel } from '../lib/format';
 import { colors, fonts, radii, spacing } from '../lib/theme';
 import type { TitleSummary } from '../lib/types';
+import { IconButton, useFocusRing } from './controls';
 import { Icon } from './icon';
 
 interface PosterCardProps {
@@ -17,6 +18,7 @@ interface PosterCardProps {
 
 export function PosterCard({ item, width, tone = 'paper', onRemove }: PosterCardProps) {
   const night = tone === 'night';
+  const { focusProps, focusStyle } = useFocusRing(tone);
   const rating = formatRating(item.rating);
   const year = formatYear(item.year);
   const meta = [year, mediaLabel(item.mediaType)].filter(Boolean).join(' · ');
@@ -25,6 +27,7 @@ export function PosterCard({ item, width, tone = 'paper', onRemove }: PosterCard
   return (
     <View style={{ width }}>
       <Pressable
+        {...focusProps}
         onPress={() =>
           router.push({
             pathname: '/title/[mediaType]/[id]',
@@ -33,7 +36,7 @@ export function PosterCard({ item, width, tone = 'paper', onRemove }: PosterCard
         }
         accessibilityRole="button"
         accessibilityLabel={`${item.title}${rating ? `, rated ${rating}` : ''}${meta ? `, ${meta}` : ''}`}
-        style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.card, focusStyle, pressed && styles.pressed]}
       >
         <View style={[styles.posterWrap, { height: width * 1.4 }, night && styles.posterWrapNight]}>
           {poster ? (
@@ -66,15 +69,15 @@ export function PosterCard({ item, width, tone = 'paper', onRemove }: PosterCard
         ) : null}
       </Pressable>
       {onRemove ? (
-        <Pressable
+        <IconButton
+          variant="solid"
+          icon="close"
+          iconSize={14}
           onPress={onRemove}
-          accessibilityRole="button"
           accessibilityLabel={`Remove ${item.title} from My List`}
           hitSlop={8}
-          style={({ pressed }) => [styles.removeButton, pressed && styles.pressed]}
-        >
-          <Icon name="close" size={14} color={colors.white} />
-        </Pressable>
+          style={styles.removeButton}
+        />
       ) : null}
     </View>
   );
@@ -83,6 +86,7 @@ export function PosterCard({ item, width, tone = 'paper', onRemove }: PosterCard
 const styles = StyleSheet.create({
   card: {
     width: '100%',
+    borderRadius: radii.md,
   },
   pressed: {
     opacity: 0.78,

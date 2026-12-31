@@ -35,6 +35,48 @@ export const colors = {
   chipBorder: 'rgba(20,20,20,0.14)',
 } as const;
 
+export type Tone = 'paper' | 'night';
+
+export const roles = {
+  paper: {
+    surface: colors.paper,
+    surfaceRaised: colors.paperRaised,
+    surfaceInset: colors.segmentTrack,
+    fg: colors.ink,
+    fgSoft: colors.inkSoft,
+    fgMuted: colors.muted,
+    fgSubtle: colors.faint,
+    border: colors.line,
+    borderStrong: colors.lineStrong,
+    accent: colors.red,
+    accentPressed: colors.redDeep,
+    onAccent: colors.white,
+    link: colors.redDeep,
+    danger: colors.redDeep,
+  },
+  night: {
+    surface: colors.night,
+    surfaceRaised: colors.nightRaised,
+    surfaceInset: colors.nightRaised,
+    fg: colors.white,
+    fgSoft: colors.onNightSoft,
+    fgMuted: colors.nightMuted,
+    fgSubtle: colors.onNightMuted,
+    border: colors.nightLine,
+    borderStrong: 'rgba(255,255,255,0.28)',
+    accent: colors.red,
+    accentPressed: colors.redDeep,
+    onAccent: colors.white,
+    link: colors.redBright,
+    danger: colors.redBright,
+  },
+} as const;
+
+export const focusRing = {
+  paper: '0 0 0 2px #FFFFFF, 0 0 0 4px rgba(224,27,46,0.55)',
+  night: '0 0 0 2px #151212, 0 0 0 4px rgba(255,122,132,0.65)',
+} as const;
+
 export const fonts = {
   serif: 'Archivo-800',
   serifItalic: 'Archivo-800',

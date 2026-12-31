@@ -6,6 +6,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Brand } from '../../components/brand';
+import { Button, Chip, IconButton, useFocusRing } from '../../components/controls';
 import { Icon } from '../../components/icon';
 import { PosterRail } from '../../components/poster-rail';
 import { TAB_BAR_CLEARANCE } from '../../components/glass-tab-bar';
@@ -72,26 +73,25 @@ export default function HomeScreen() {
         <View style={styles.nav}>
           <Brand size={29} />
           <View style={styles.navActions}>
-            <Pressable
+            <IconButton
+              icon="search-outline"
+              iconSize={19}
+              iconColor={colors.ink}
               onPress={() => router.navigate('/search')}
-              accessibilityRole="button"
               accessibilityLabel="Search titles"
-              style={({ pressed }) => [styles.glassButton, pressed && styles.pressed]}
-            >
-              <Icon name="search-outline" size={19} color={colors.ink} />
-            </Pressable>
-            <Pressable
+              style={styles.glassButton}
+            />
+            <IconButton
               onPress={() => router.navigate('/more')}
-              accessibilityRole="button"
               accessibilityLabel="More and library"
-              style={({ pressed }) => [styles.avatarHit, pressed && styles.pressed]}
+              style={styles.avatarHit}
             >
               <View style={styles.avatar}>
                 <Text style={styles.avatarText}>
                   {(account.profile?.name?.trim()?.[0] ?? 'G').toUpperCase()}
                 </Text>
               </View>
-            </Pressable>
+            </IconButton>
           </View>
         </View>
 
@@ -110,19 +110,17 @@ export default function HomeScreen() {
                   </Text>
                   <View style={styles.picksRow}>
                     {pickedNames.map((name) => (
-                      <View key={name} style={styles.genreChip}>
-                        <Text style={styles.genreChipText}>{name}</Text>
-                      </View>
+                      <Chip key={name} label={name} />
                     ))}
-                    <Pressable
+                    <Button
+                      label="Edit genres"
+                      variant="link"
+                      size="sm"
                       onPress={() => router.push('/preferences')}
-                      accessibilityRole="button"
                       accessibilityLabel="Edit genres"
-                      hitSlop={8}
-                      style={({ pressed }) => [styles.editPicks, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.editPicksText}>Edit genres</Text>
-                    </Pressable>
+                      style={styles.editPicks}
+                      textStyle={styles.editPicksText}
+                    />
                   </View>
                 </View>
 
@@ -175,6 +173,7 @@ function FeaturedCard({
   saved: boolean;
   onToggleSaved: () => void;
 }) {
+  const { focusProps, focusStyle } = useFocusRing('night');
   const backdrop = assetUrl(featured.backdrop) ?? assetUrl(featured.poster);
   const rating = formatRating(featured.rating ?? details?.rating);
   const year = formatYear(featured.year);
@@ -195,10 +194,11 @@ function FeaturedCard({
 
   return (
     <Pressable
+      {...focusProps}
       onPress={openTitle}
       accessibilityRole="button"
       accessibilityLabel={`${featured.title}. Open details`}
-      style={({ pressed }) => [styles.feature, pressed && styles.featurePressed]}
+      style={({ pressed }) => [styles.feature, focusStyle, pressed && styles.featurePressed]}
     >
       {backdrop ? (
         <Image
@@ -251,33 +251,31 @@ function FeaturedCard({
           ) : null}
         </View>
         <View style={styles.featActions}>
-          <Pressable
-            onPress={(event) => {
-              event.stopPropagation();
+          <Button
+            label="Play"
+            icon="play"
+            onPress={() => {
               if (Platform.OS !== 'web') {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
               }
               play();
             }}
-            accessibilityRole="button"
             accessibilityLabel={`Play ${featured.title}`}
-            style={({ pressed }) => [styles.playPill, pressed && styles.playPressed]}
-          >
-            <Icon name="play" size={17} color={colors.white} />
-            <Text style={styles.playText}>Play</Text>
-          </Pressable>
-          <Pressable
-            onPress={(event) => {
-              event.stopPropagation();
-              onToggleSaved();
-            }}
-            accessibilityRole="button"
+            stopPropagation
+            style={styles.playPill}
+            textStyle={styles.playText}
+          />
+          <IconButton
+            variant="glass"
+            tone="night"
+            icon={saved ? 'bookmark' : 'bookmark-outline'}
+            iconSize={20}
+            onPress={onToggleSaved}
             accessibilityLabel={saved ? `Remove ${featured.title} from My List` : `Add ${featured.title} to My List`}
             accessibilityState={{ selected: saved }}
-            style={({ pressed }) => [styles.roundGlass, pressed && styles.pressed]}
-          >
-            <Icon name={saved ? 'bookmark' : 'bookmark-outline'} size={20} color={colors.white} />
-          </Pressable>
+            stopPropagation
+            style={styles.roundGlass}
+          />
         </View>
       </View>
     </Pressable>
@@ -368,26 +366,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 7,
   },
-  genreChip: {
-    height: 30,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    backgroundColor: colors.paper,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  genreChipText: {
-    fontFamily: fonts.semibold,
-    fontSize: 13,
-    color: colors.ink,
-  },
   editPicks: {
-    height: 30,
     paddingHorizontal: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   editPicksText: {
     fontFamily: fonts.bold,
@@ -532,9 +512,6 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 8 },
     elevation: 5,
-  },
-  playPressed: {
-    backgroundColor: colors.redDeep,
   },
   playText: {
     fontFamily: fonts.bold,

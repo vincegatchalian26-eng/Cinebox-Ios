@@ -1,20 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Brand } from '../components/brand';
+import { Button, Field } from '../components/controls';
 import { useAccount } from '../lib/account';
-import { colors, fonts, radii, spacing } from '../lib/theme';
+import { colors, fonts } from '../lib/theme';
 
 type Mode = 'signin' | 'create';
 
@@ -79,22 +71,20 @@ export default function LoginScreen() {
           </Text>
 
           {mode === 'create' ? (
-            <TextInput
+            <Field
               value={name}
               onChangeText={setName}
               placeholder="Your name"
-              placeholderTextColor={colors.faint}
               autoCapitalize="words"
               autoComplete="name"
               accessibilityLabel="Your name"
               style={styles.field}
             />
           ) : null}
-          <TextInput
+          <Field
             value={email}
             onChangeText={setEmail}
             placeholder="Email address"
-            placeholderTextColor={colors.faint}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="email-address"
@@ -102,11 +92,10 @@ export default function LoginScreen() {
             accessibilityLabel="Email address"
             style={styles.field}
           />
-          <TextInput
+          <Field
             value={password}
             onChangeText={setPassword}
             placeholder="Password"
-            placeholderTextColor={colors.faint}
             secureTextEntry
             autoCapitalize="none"
             autoComplete={mode === 'create' ? 'new-password' : 'current-password'}
@@ -121,28 +110,27 @@ export default function LoginScreen() {
             </Text>
           ) : null}
 
-          <Pressable
+          <Button
+            label={busy ? 'One moment…' : mode === 'create' ? 'Create account' : 'Sign in'}
             onPress={submit}
             disabled={busy}
-            accessibilityRole="button"
+            size="lg"
             accessibilityLabel={mode === 'create' ? 'Create account' : 'Sign in'}
-            style={({ pressed }) => [styles.primary, pressed && styles.pressed, busy && styles.disabled]}
-          >
-            <Text style={styles.primaryText}>
-              {busy ? 'One moment…' : mode === 'create' ? 'Create account' : 'Sign in'}
-            </Text>
-          </Pressable>
+            style={styles.primary}
+          />
 
-          <Pressable
+          <Button
             onPress={() => switchMode(mode === 'create' ? 'signin' : 'create')}
-            accessibilityRole="button"
+            variant="ghost"
+            size="md"
             style={styles.switch}
+            accessibilityLabel={mode === 'create' ? 'Already have an account? Sign in' : 'New to CineBox? Create account'}
           >
             <Text style={styles.switchText}>
               {mode === 'create' ? 'Already have an account? ' : 'New to CineBox? '}
               <Text style={styles.switchLink}>{mode === 'create' ? 'Sign in' : 'Create account'}</Text>
             </Text>
-          </Pressable>
+          </Button>
 
           <View style={styles.divider}>
             <View style={styles.dividerLine} />
@@ -150,16 +138,18 @@ export default function LoginScreen() {
             <View style={styles.dividerLine} />
           </View>
 
-          <Pressable
+          <Button
+            label="Skip for now"
             onPress={guest}
             disabled={busy}
+            variant="link"
+            size="md"
             accessibilityRole="link"
             accessibilityLabel="Skip for now and browse as guest"
-            hitSlop={10}
-            style={({ pressed }) => [styles.skip, pressed && styles.pressed]}
-          >
-            <Text style={styles.skipText}>Skip for now</Text>
-          </Pressable>
+            underline
+            style={styles.skip}
+            textStyle={styles.skipText}
+          />
 
           <Text style={styles.foot}>
             Skip keeps your shelves and list on this device only. CineBox does not collect, track, sell or share your data.
@@ -195,15 +185,6 @@ const styles = StyleSheet.create({
   },
   field: {
     marginTop: 14,
-    height: 54,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    backgroundColor: colors.paperRaised,
-    paddingHorizontal: 16,
-    fontFamily: fonts.regular,
-    fontSize: 16,
-    color: colors.ink,
   },
   fieldGap: {
     marginTop: 12,
@@ -217,27 +198,10 @@ const styles = StyleSheet.create({
   },
   primary: {
     marginTop: 16,
-    height: 54,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.red,
-  },
-  primaryText: {
-    fontFamily: fonts.bold,
-    fontSize: 17,
-    color: colors.white,
-  },
-  pressed: {
-    opacity: 0.82,
-  },
-  disabled: {
-    opacity: 0.6,
   },
   switch: {
     marginTop: 14,
-    alignItems: 'center',
-    paddingVertical: 6,
+    alignSelf: 'center',
   },
   switchText: {
     fontFamily: fonts.medium,
@@ -268,14 +232,11 @@ const styles = StyleSheet.create({
   skip: {
     marginTop: 6,
     alignSelf: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
   },
   skipText: {
     fontFamily: fonts.semibold,
     fontSize: 14,
     color: colors.inkSoft,
-    textDecorationLine: 'underline',
   },
   foot: {
     marginTop: 18,

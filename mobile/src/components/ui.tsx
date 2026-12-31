@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { ReactNode } from 'react';
 
 import { colors, fonts, radii, spacing } from '../lib/theme';
+import { Button } from './controls';
 import { Icon, type IconName } from './icon';
 
 export function SkeletonBlock({
@@ -56,13 +57,13 @@ export function ScreenMessage({
       <Text style={[styles.messageTitle, night && styles.messageTitleNight]}>{title}</Text>
       {body ? <Text style={[styles.messageBody, night && styles.messageBodyNight]}>{body}</Text> : null}
       {actionLabel && onAction ? (
-        <Pressable
+        <Button
+          label={actionLabel}
           onPress={onAction}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}
-        >
-          <Text style={styles.actionLabel}>{actionLabel}</Text>
-        </Pressable>
+          tone={tone}
+          accessibilityLabel={actionLabel}
+          style={styles.actionButton}
+        />
       ) : null}
     </View>
   );
@@ -151,17 +152,7 @@ export const styles = StyleSheet.create({
   },
   actionButton: {
     marginTop: spacing.sm,
-    height: 44,
     paddingHorizontal: 22,
-    borderRadius: radii.pill,
-    backgroundColor: colors.red,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: 14,
-    color: colors.white,
   },
   grid: {
     flexDirection: 'row',

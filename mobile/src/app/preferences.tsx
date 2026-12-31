@@ -15,10 +15,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Brand } from '../components/brand';
+import { Button, IconButton, useFocusRing } from '../components/controls';
 import { Icon } from '../components/icon';
 import { ErrorMessage } from '../components/ui';
 import { assetUrl, getCatalogue, getHome } from '../lib/api';
-import { collectTitles, genreTiles } from '../lib/genres';
+import { collectTitles, genreTiles, type GenreTile } from '../lib/genres';
 import { usePreferences } from '../lib/preferences';
 import { colors, fonts, radii } from '../lib/theme';
 import { useAsync } from '../lib/use-async';
@@ -73,9 +74,13 @@ export default function PreferencesScreen() {
         <View style={styles.topRow}>
           <Brand size={26} />
           {preferences.done ? (
-            <Pressable onPress={skip} accessibilityRole="button" accessibilityLabel="Close picks" hitSlop={10}>
-              <Icon name="close" size={22} color={colors.muted} />
-            </Pressable>
+            <IconButton
+              icon="close"
+              iconSize={22}
+              iconColor={colors.muted}
+              onPress={skip}
+              accessibilityLabel="Close picks"
+            />
           ) : null}
         </View>
 
@@ -107,42 +112,9 @@ export default function PreferencesScreen() {
           </View>
         ) : (
           <View style={styles.grid}>
-            {tiles.map((tile) => {
-              const on = picks.includes(tile.id);
-              return (
-                <Pressable
-                  key={tile.id}
-                  onPress={() => toggle(tile.id)}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
-                  accessibilityLabel={tile.name}
-                  style={({ pressed }) => [styles.tile, on && styles.tileOn, pressed && styles.pressed]}
-                >
-                  <View style={styles.strip}>
-                    {tile.posters.map((poster, index) => (
-                      <Image
-                        key={`${tile.id}-${index}`}
-                        source={assetUrl(poster)}
-                        style={styles.poster}
-                        contentFit="cover"
-                        transition={160}
-                      />
-                    ))}
-                  </View>
-                  <LinearGradient
-                    colors={['rgba(7,7,7,0)', 'rgba(7,7,7,0.84)']}
-                    locations={[0.3, 1]}
-                    style={StyleSheet.absoluteFill}
-                  />
-                  <Text style={styles.tileLabel} numberOfLines={1}>
-                    {tile.name}
-                  </Text>
-                  <View style={[styles.tick, on && styles.tickOn]}>
-                    {on ? <Icon name="checkmark" size={14} color={colors.white} /> : null}
-                  </View>
-                </Pressable>
-              );
-            })}
+            {tiles.map((tile) => (
+              <GenreTile key={tile.id} tile={tile} on={picks.includes(tile.id)} onToggle={() => toggle(tile.id)} />
+            ))}
           </View>
         )}
       </ScrollView>
@@ -157,22 +129,52 @@ export default function PreferencesScreen() {
             `Pick ${MIN_PICKS - picks.length} more`
           )}
         </Text>
-        <Pressable
+        <Button
+          label={saving ? 'Saving…' : 'Choose genres'}
           onPress={finish}
           disabled={!enough || saving}
-          accessibilityRole="button"
           accessibilityLabel="Choose genres"
-          accessibilityState={{ disabled: !enough || saving }}
-          style={({ pressed }) => [
-            styles.start,
-            (!enough || saving) && styles.startOff,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={styles.startText}>{saving ? 'Saving…' : 'Choose genres'}</Text>
-        </Pressable>
+          style={styles.start}
+        />
       </View>
     </View>
+  );
+}
+
+function GenreTile({ tile, on, onToggle }: { tile: GenreTile; on: boolean; onToggle: () => void }) {
+  const { focusProps, focusStyle } = useFocusRing('paper');
+  return (
+    <Pressable
+      {...focusProps}
+      onPress={onToggle}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: on }}
+      accessibilityLabel={tile.name}
+      style={({ pressed }) => [styles.tile, on && styles.tileOn, focusStyle, pressed && styles.pressed]}
+    >
+      <View style={styles.strip}>
+        {tile.posters.map((poster, index) => (
+          <Image
+            key={`${tile.id}-${index}`}
+            source={assetUrl(poster)}
+            style={styles.poster}
+            contentFit="cover"
+            transition={160}
+          />
+        ))}
+      </View>
+      <LinearGradient
+        colors={['rgba(7,7,7,0)', 'rgba(7,7,7,0.84)']}
+        locations={[0.3, 1]}
+        style={StyleSheet.absoluteFill}
+      />
+      <Text style={styles.tileLabel} numberOfLines={1}>
+        {tile.name}
+      </Text>
+      <View style={[styles.tick, on && styles.tickOn]}>
+        {on ? <Icon name="checkmark" size={14} color={colors.white} /> : null}
+      </View>
+    </Pressable>
   );
 }
 
@@ -309,17 +311,5 @@ const styles = StyleSheet.create({
   start: {
     height: 48,
     paddingHorizontal: 22,
-    borderRadius: 999,
-    backgroundColor: colors.red,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  startOff: {
-    opacity: 0.45,
-  },
-  startText: {
-    fontFamily: fonts.bold,
-    fontSize: 15,
-    color: colors.white,
   },
 });
