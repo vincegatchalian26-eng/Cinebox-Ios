@@ -1,5 +1,5 @@
 import { imageUrl } from "./media";
-import type { Details, Episode, MediaType, TitleSummary } from "./types";
+import type { Details, Episode, GenreOption, MediaType, PersonDetails, PersonSummary, TitleSummary } from "./types";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
 
@@ -58,6 +58,7 @@ interface RawSummary {
   first_air_date?: string;
   original_language?: string;
   genre_ids?: number[];
+  popularity?: number;
 }
 
 interface RawDetails extends RawSummary {
@@ -100,6 +101,7 @@ export function mapTmdbSummary(raw: RawSummary, fallback?: MediaType): TitleSumm
     year: year.length === 4 ? year : "",
     genres: Array.isArray(raw.genre_ids) ? raw.genre_ids : [],
     language: raw.original_language || "",
+    popularity: Number(raw.popularity) || 0,
   };
 }
 
@@ -366,4 +368,237 @@ export async function getTmdbCataloguePool(): Promise<TitleSummary[]> {
     }
   }
   return [...unique.values()].filter((item) => item.rating >= 5.5);
+}
+
+const GENRE_ALIASES: Record<string, string> = {
+  "action & adventure": "action",
+  "sci-fi & fantasy": "science fiction",
+  "war & politics": "war",
+};
+
+const GENRE_ORDER = [
+  "action",
+  "adventure",
+  "animation",
+  "comedy",
+  "crime",
+  "documentary",
+  "drama",
+  "family",
+  "fantasy",
+  "history",
+  "horror",
+  "music",
+  "mystery",
+  "romance",
+  "science fiction",
+  "thriller",
+  "war",
+  "western",
+  "kids",
+  "news",
+  "reality",
+  "soap",
+  "talk",
+  "tv movie",
+];
+
+const GENRE_DISPLAY: Record<string, string> = {
+  action: "Action",
+  "science fiction": "Science Fiction",
+  war: "War",
+  "tv movie": "TV Movie",
+};
+
+export function normalizeGenreKey(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function canonicalGenreName(name: string): string {
+  const key = normalizeGenreKey(name);
+  return GENRE_ALIASES[key] ?? key;
+}
+
+function genreDisplayName(canonical: string, source: string): string {
+  return GENRE_DISPLAY[canonical] ?? source.trim();
+}
+
+export async function getTmdbGenres(): Promise<GenreOption[]> {
+  const [movies, shows] = await Promise.all([
+    tmdbJson<{ genres?: Array<{ id?: number; name?: string }> }>("/genre/movie/list", { language: "en-US" }, { revalidate: 86400 }),
+    tmdbJson<{ genres?: Array<{ id?: number; name?: string }> }>("/genre/tv/list", { language: "en-US" }, { revalidate: 86400 }),
+  ]);
+
+  const merged = new Map<string, GenreOption>();
+  const add = (list: Array<{ id?: number; name?: string }> | undefined, field: "movieId" | "tvId") => {
+    for (const genre of list || []) {
+      const rawName = (genre.name || "").trim();
+      const id = Number(genre.id);
+      if (!rawName || !Number.isInteger(id) || id <= 0) continue;
+      const canonical = canonicalGenreName(rawName);
+      const existing = merged.get(canonical);
+      if (existing) {
+        if (existing[field] === null) existing[field] = id;
+        continue;
+      }
+      merged.set(canonical, {
+        name: genreDisplayName(canonical, rawName),
+        movieId: field === "movieId" ? id : null,
+        tvId: field === "tvId" ? id : null,
+      });
+    }
+  };
+  add(movies.genres, "movieId");
+  add(shows.genres, "tvId");
+
+  const rank = (name: string) => {
+    const index = GENRE_ORDER.indexOf(normalizeGenreKey(name));
+    return index === -1 ? GENRE_ORDER.length : index;
+  };
+  return [...merged.values()].sort((a, b) => {
+    const diff = rank(a.name) - rank(b.name);
+    return diff !== 0 ? diff : a.name.localeCompare(b.name);
+  });
+}
+
+export async function getTmdbDiscoverByGenre(genreName: string, page = 1): Promise<TitleSummary[]> {
+  const target = canonicalGenreName(genreName);
+  if (!target) return [];
+  const genres = await getTmdbGenres();
+  const genre = genres.find((option) => canonicalGenreName(option.name) === target);
+  if (!genre) return [];
+
+  const requests: Array<Promise<TitleSummary[]>> = [];
+  if (genre.movieId) {
+    requests.push(
+      tmdbList(
+        "/discover/movie",
+        {
+          with_genres: genre.movieId,
+          sort_by: "popularity.desc",
+          "vote_count.gte": 30,
+          include_adult: "false",
+          page,
+        },
+        "movie",
+      ),
+    );
+  }
+  if (genre.tvId) {
+    requests.push(
+      tmdbList(
+        "/discover/tv",
+        {
+          with_genres: genre.tvId,
+          sort_by: "popularity.desc",
+          "vote_count.gte": 20,
+          include_adult: "false",
+          page,
+        },
+        "tv",
+      ),
+    );
+  }
+  const settled = await Promise.allSettled(requests);
+  const unique = new Map<string, TitleSummary>();
+  for (const result of settled) {
+    if (result.status !== "fulfilled") continue;
+    for (const item of result.value) {
+      if (!item.poster || !Number.isFinite(item.id)) continue;
+      if (item.rating < 5.5) continue;
+      const key = `${item.mediaType}:${item.id}`;
+      if (!unique.has(key)) unique.set(key, item);
+    }
+  }
+  const items = [...unique.values()].sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+  if (items.length === 0 && settled.every((result) => result.status === "rejected")) {
+    const failure = settled.find((result): result is PromiseRejectedResult => result.status === "rejected");
+    throw failure?.reason ?? new TmdbError("Genre titles could not be loaded");
+  }
+  return items.slice(0, 40);
+}
+
+interface RawPerson {
+  id?: number;
+  name?: string;
+  profile_path?: string | null;
+  known_for_department?: string;
+  known_for?: RawSummary[];
+  biography?: string;
+  combined_credits?: { cast?: RawSummary[] };
+}
+
+function mapPersonSummary(raw: RawPerson): PersonSummary | null {
+  const id = Number(raw.id);
+  const name = (raw.name || "").trim();
+  if (!Number.isInteger(id) || id <= 0 || !name) return null;
+  const knownFor = (raw.known_for || [])
+    .map((entry) => entry.title || entry.name || "")
+    .filter(Boolean)
+    .slice(0, 3)
+    .join(", ");
+  return {
+    id,
+    name,
+    profile: imageUrl(raw.profile_path, "w185"),
+    knownFor,
+    department: raw.known_for_department || "",
+  };
+}
+
+export async function searchTmdbPeople(query: string): Promise<PersonSummary[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+  const raw = await tmdbJson<{ results?: RawPerson[] }>(
+    "/search/person",
+    { query: trimmed, include_adult: false, language: "en-US", page: 1 },
+    { revalidate: 300 },
+  );
+  const people: PersonSummary[] = [];
+  const seen = new Set<number>();
+  for (const entry of raw.results || []) {
+    const mapped = mapPersonSummary(entry);
+    if (!mapped || seen.has(mapped.id)) continue;
+    seen.add(mapped.id);
+    people.push(mapped);
+    if (people.length >= 12) break;
+  }
+  return people;
+}
+
+export async function getTmdbPerson(id: number): Promise<PersonDetails | null> {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  let raw: RawPerson;
+  try {
+    raw = await tmdbJson<RawPerson>(
+      `/person/${id}`,
+      { language: "en-US", append_to_response: "combined_credits" },
+      { revalidate: 3600 },
+    );
+  } catch (error) {
+    if (error instanceof TmdbError && error.status === 404) return null;
+    throw error;
+  }
+  const name = (raw.name || "").trim();
+  if (!name) return null;
+
+  const unique = new Map<string, TitleSummary>();
+  for (const entry of raw.combined_credits?.cast || []) {
+    const mapped = mapTmdbSummary(entry);
+    if (!mapped) continue;
+    const key = `${mapped.mediaType}:${mapped.id}`;
+    const existing = unique.get(key);
+    if (!existing || (mapped.popularity || 0) > (existing.popularity || 0)) unique.set(key, mapped);
+  }
+  const ranked = [...unique.values()].sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+  const titles = ranked.slice(0, 24);
+  return {
+    id,
+    name,
+    profile: imageUrl(raw.profile_path, "w342"),
+    department: raw.known_for_department || "",
+    biography: (raw.biography || "").trim(),
+    knownFor: ranked.slice(0, 4).map((item) => item.title),
+    titles,
+  };
 }

@@ -12,18 +12,40 @@ import {
   UpstreamError,
   upstreamJson,
 } from "./cinebox";
+import { CINEJOY_MEDIA_ORIGINS, resolveCinejoyStreams } from "./cinejoy";
 import { rewritePlaylist } from "./hls";
 import { normalizeMediaType } from "./media";
 import { SITE_COPY } from "./site-copy";
+import {
+  getTmdbDiscoverByGenre,
+  getTmdbGenres,
+  getTmdbPerson,
+  hasTmdbKey,
+  searchTmdbPeople,
+  TmdbError,
+} from "./tmdb";
 import type { CatalogueKind, StreamCandidate, StreamInfo, SubtitleTrack } from "./types";
 
 const KINDS: CatalogueKind[] = ["all", "updated", "movie", "tv", "animation"];
-const SERVER_RANK: Record<string, number> = { movienerds: 0, cineruv: 1, vidrift: 2 };
+const SERVER_RANK: Record<string, number> = {
+  movienerds: 0,
+  cineruv: 1,
+  vidrift: 2,
+  "cinejoy-light": 3,
+  "cinejoy-nebula": 4,
+  "cinejoy-solara": 5,
+  "cinejoy-polaris": 6,
+};
 const SERVER_LABEL: Record<string, string> = {
   movienerds: "MovieNerds",
   cineruv: "CineRuv",
   vidrift: "VidRift",
+  "cinejoy-light": "Cinejoy Light",
+  "cinejoy-nebula": "Cinejoy Nebula",
+  "cinejoy-solara": "Cinejoy Solara",
+  "cinejoy-polaris": "Cinejoy Polaris",
 };
+const CINEJOY_SUBTITLE_LIMIT = 12;
 const MAX_SUBTITLES = 10;
 const MAX_PER_LANGUAGE: Record<string, number> = { en: 5 };
 const MAX_PLAYLIST_BYTES = 8 * 1024 * 1024;
@@ -122,10 +144,44 @@ async function getSubtitleTracks(params: {
 function isAllowedMediaUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
-    return parsed.protocol === "https:" && parsed.origin === UPSTREAM_ORIGIN;
+    return parsed.protocol === "https:" && (parsed.origin === UPSTREAM_ORIGIN || CINEJOY_MEDIA_ORIGINS.has(parsed.origin));
   } catch {
     return false;
   }
+}
+
+function proxyMediaUrl(rawUrl: string, playlist = false): string | null {
+  if (!isAllowedMediaUrl(rawUrl)) return null;
+  const path = playlist ? "/api/cinebox/media.m3u8" : "/api/cinebox/media";
+  return `${path}?u=${encodeURIComponent(rawUrl)}`;
+}
+
+function appendCinejoySubtitles(
+  tracks: SubtitleTrack[],
+  streams: Array<{ captions: Array<{ id?: string; url?: string; language?: string }> }>,
+): SubtitleTrack[] {
+  const languages = new Set(tracks.map((track) => track.language));
+  const merged = [...tracks];
+  for (const stream of streams) {
+    for (const caption of stream.captions || []) {
+      if (merged.length >= CINEJOY_SUBTITLE_LIMIT + tracks.length) return merged;
+      if (merged.filter((track) => track.source === "Cinejoy").length >= CINEJOY_SUBTITLE_LIMIT) return merged;
+      if (!caption.url) continue;
+      const language = (caption.language || caption.id || "en").toLowerCase().split(/[-_]/)[0];
+      if (!language || languages.has(language)) continue;
+      const url = proxyMediaUrl(caption.url);
+      if (!url) continue;
+      languages.add(language);
+      merged.push({
+        id: `cinejoy-${language}-${merged.length}`,
+        label: language.toUpperCase(),
+        language,
+        url,
+        source: "Cinejoy",
+      });
+    }
+  }
+  return merged;
 }
 
 async function handleCatalogue(params: URLSearchParams): Promise<Response> {
@@ -190,8 +246,46 @@ async function handleDetails(params: URLSearchParams): Promise<Response> {  cons
   }
 }
 
+async function handleGenreSearch(query: string): Promise<Response> {
+  if (!hasTmdbKey()) {
+    return json({ error: "Genre search is not available right now." }, 503);
+  }
+  try {
+    const genres = await getTmdbGenres();
+    const needle = query.toLowerCase();
+    const matches = needle ? genres.filter((genre) => genre.name.toLowerCase().includes(needle)) : genres;
+    const match = needle
+      ? matches.find((genre) => genre.name.toLowerCase() === needle) || matches[0] || null
+      : null;
+    const results = match ? await getTmdbDiscoverByGenre(match.name) : [];
+    return json({ query, type: "genre", genres: matches, match, results });
+  } catch (error) {
+    console.error("CineBox genre search failed", error);
+    const status = error instanceof TmdbError && error.status === 503 ? 503 : 502;
+    return json({ error: "Genres are not answering right now. Try again in a moment." }, status);
+  }
+}
+
+async function handlePersonSearch(query: string): Promise<Response> {
+  if (query.length < 2) return json({ query, type: "person", people: [] });
+  if (!hasTmdbKey()) {
+    return json({ error: "Artist search is not available right now." }, 503);
+  }
+  try {
+    const people = await searchTmdbPeople(query);
+    return json({ query, type: "person", people });
+  } catch (error) {
+    console.error("CineBox person search failed", error);
+    const status = error instanceof TmdbError && error.status === 503 ? 503 : 502;
+    return json({ error: "Artist search is not answering right now. Try again in a moment." }, status);
+  }
+}
+
 async function handleSearch(params: URLSearchParams): Promise<Response> {
   const query = (params.get("q") || "").trim().slice(0, 100);
+  const type = (params.get("type") || "title").trim().toLowerCase();
+  if (type === "genre") return handleGenreSearch(query);
+  if (type === "person") return handlePersonSearch(query);
   if (!query) return json({ query, results: [] });
 
   try {
@@ -200,6 +294,56 @@ async function handleSearch(params: URLSearchParams): Promise<Response> {
   } catch (error) {
     console.error("CineBox search failed", error);
     return json({ error: "Search is not answering right now. Try again in a moment." }, 502);
+  }
+}
+
+async function handleGenres(): Promise<Response> {
+  if (!hasTmdbKey()) {
+    return json({ error: "Genres are not available right now." }, 503);
+  }
+  try {
+    const genres = await getTmdbGenres();
+    return json({ genres });
+  } catch (error) {
+    console.error("CineBox genres failed", error);
+    return json({ error: "Genres are not answering right now. Try again in a moment." }, 502);
+  }
+}
+
+async function handleDiscover(params: URLSearchParams): Promise<Response> {
+  const name = (params.get("name") || "").trim().slice(0, 60);
+  if (!name) return json({ error: "A genre name is required." }, 400);
+  if (!hasTmdbKey()) {
+    return json({ error: "Genre browsing is not available right now." }, 503);
+  }
+  try {
+    const genres = await getTmdbGenres();
+    const needle = name.toLowerCase();
+    const genre = genres.find((option) => option.name.toLowerCase() === needle);
+    if (!genre) return json({ error: "That genre could not be found." }, 404);
+    const results = await getTmdbDiscoverByGenre(genre.name);
+    return json({ genre: genre.name, results });
+  } catch (error) {
+    console.error("CineBox discover failed", error);
+    return json({ error: "Genre titles could not be loaded right now." }, 502);
+  }
+}
+
+async function handlePerson(params: URLSearchParams): Promise<Response> {
+  const id = Number(params.get("id"));
+  if (!Number.isInteger(id) || id <= 0) {
+    return json({ error: "A valid artist is required." }, 400);
+  }
+  if (!hasTmdbKey()) {
+    return json({ error: "Artist profiles are not available right now." }, 503);
+  }
+  try {
+    const person = await getTmdbPerson(id);
+    if (!person) return json({ error: "That artist could not be found." }, 404);
+    return json({ person });
+  } catch (error) {
+    console.error("CineBox person failed", error);
+    return json({ error: "This artist's profile could not be loaded right now." }, 502);
   }
 }
 
@@ -247,20 +391,27 @@ async function handleStream(params: URLSearchParams): Promise<Response> {
       originalLanguage = originalLanguage || details.language;
     }
 
-    const raw = await upstreamJson<RawStreamResponse>(
-      "/api/stream",
-      {
-        tmdbId: id,
-        mediaType,
-        title,
-        year,
-        imdbId,
-        originalLanguage,
-        seasonId: mediaType === "tv" ? season : undefined,
-        episodeId: mediaType === "tv" ? episode : undefined,
-      },
-      { timeoutMs: 20000 },
-    );
+    let raw: RawStreamResponse = {};
+    let upstreamFailed = false;
+    try {
+      raw = await upstreamJson<RawStreamResponse>(
+        "/api/stream",
+        {
+          tmdbId: id,
+          mediaType,
+          title,
+          year,
+          imdbId,
+          originalLanguage,
+          seasonId: mediaType === "tv" ? season : undefined,
+          episodeId: mediaType === "tv" ? episode : undefined,
+        },
+        { timeoutMs: 20000 },
+      );
+    } catch (error) {
+      upstreamFailed = true;
+      console.warn("CineBox upstream stream lookup skipped", error);
+    }
 
     const seen = new Set<string>();
     const candidates: StreamCandidate[] = [];
@@ -281,21 +432,50 @@ async function handleStream(params: URLSearchParams): Promise<Response> {
       });
     }
 
+    const cinejoyStreams = await resolveCinejoyStreams({
+      mediaType,
+      tmdbId: id,
+      imdbId: imdbId || undefined,
+      year: year || undefined,
+      title: title || undefined,
+      season: season || undefined,
+      episode: episode || undefined,
+    });
+    for (const stream of cinejoyStreams) {
+      const server = `cinejoy-${stream.server}`;
+      if (!(server in SERVER_RANK)) continue;
+      if (seen.has(stream.playlist)) continue;
+      const url = proxyMediaUrl(stream.playlist, true);
+      if (!url) continue;
+      seen.add(stream.playlist);
+      candidates.push({
+        server,
+        kind: "hls",
+        quality: null,
+        label: SERVER_LABEL[server] || server,
+        url,
+      });
+    }
+
     candidates.sort((a, b) => (SERVER_RANK[a.server] ?? 9) - (SERVER_RANK[b.server] ?? 9));
 
     if (candidates.length === 0) {
+      if (upstreamFailed) {
+        return json({ error: "The playback source did not answer. Check your connection and try again." }, 502);
+      }
       return json(
         { error: "No playable stream was found for this title. Try another episode or come back later." },
         404,
       );
     }
 
-    const subtitles = await getSubtitleTracks({ id, mediaType, season, episode, imdbId });
+    const subtitles = upstreamFailed ? [] : await getSubtitleTracks({ id, mediaType, season, episode, imdbId });
+    const mergedSubtitles = appendCinejoySubtitles(subtitles, cinejoyStreams);
 
     const payload: StreamInfo = {
-      engine: raw.engine || candidates[0].server,
+      engine: raw.engine || (upstreamFailed ? "cinejoy" : candidates[0].server),
       candidates,
-      subtitles,
+      subtitles: mergedSubtitles,
     };
     return json(payload);
   } catch (error) {
@@ -444,6 +624,12 @@ async function routeCineboxRequest(request: Request): Promise<Response> {
       return handleSimilar(params);
     case "search":
       return handleSearch(params);
+    case "genres":
+      return handleGenres();
+    case "discover":
+      return handleDiscover(params);
+    case "person":
+      return handlePerson(params);
     case "season":
       return handleSeason(params);
     case "stream":

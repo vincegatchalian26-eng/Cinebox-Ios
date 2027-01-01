@@ -12,6 +12,31 @@ export interface TitleSummary {
   year: string;
   genres: number[];
   language: string;
+  popularity?: number;
+}
+
+export interface GenreOption {
+  name: string;
+  movieId: number | null;
+  tvId: number | null;
+}
+
+export interface PersonSummary {
+  id: number;
+  name: string;
+  profile: string;
+  knownFor: string;
+  department: string;
+}
+
+export interface PersonDetails {
+  id: number;
+  name: string;
+  profile: string;
+  department: string;
+  biography: string;
+  knownFor: string[];
+  titles: TitleSummary[];
 }
 
 export interface Actor {
