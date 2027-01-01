@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { normalizeMediaType } from "@/lib/media";
+import { findProgress } from "@/lib/library";
 import type { Details } from "@/lib/types";
 import { MissingTitle } from "./missing-title";
 import { PageSkeleton } from "./skeletons";
@@ -118,7 +119,14 @@ export function WatchRoute() {
   }
 
   const requestedTime = firstNumber(searchParams.get("t"));
-  if (requestedTime !== null && requestedTime > 5) startAt = requestedTime;
+  if (requestedTime !== null && requestedTime > 5) {
+    startAt = requestedTime;
+  } else {
+    const saved = findProgress(details.mediaType, details.id, details.mediaType === "tv" ? season : 0, details.mediaType === "tv" ? episode : 0);
+    if (saved && saved.currentTime > 15 && saved.duration > 0 && saved.currentTime < saved.duration - 30) {
+      startAt = saved.currentTime;
+    }
+  }
 
   return (
     <WatchRoom

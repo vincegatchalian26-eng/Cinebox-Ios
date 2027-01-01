@@ -6,6 +6,7 @@ import type { HomeData } from "@/lib/catalogue";
 import { Hero } from "./hero";
 import { ArrowRightIcon } from "./icons";
 import { PersonalShelves } from "./personal-shelves";
+import { ContinueWatching } from "./continue-watching";
 import { PosterRail } from "./poster-rail";
 import { HomeSkeleton } from "./skeletons";
 import { ErrorState, RetryButton } from "./states";
@@ -62,6 +63,7 @@ export function HomeGallery() {
     <>
       <Hero featured={data.hero.featured} supporting={data.hero.supporting} copy={data.copy} />
       <PersonalShelves />
+      <ContinueWatching />
       <div className="home-shelves">
         {data.shelves.map((shelf, index) => (
           <PosterRail key={shelf.id} shelf={shelf} priorityCount={index === 0 ? 2 : 0} />
