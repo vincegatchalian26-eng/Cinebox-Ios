@@ -71,13 +71,45 @@ interface RawGateResponse {
 }
 
 let crushPromise: Promise<CrushExports> | null = null;
+let moduleWasm: WebAssembly.Module | null = null;
+
+// Pages/Workers: wasm must be a bundled module import, compiled once at startup.
+export function loadCrushFromModule(mod: WebAssembly.Module): void {
+  if (!moduleWasm) moduleWasm = mod;
+}
+
+async function instantiateModuleWasm(): Promise<CrushExports> {
+  if (!moduleWasm) throw new Error("Cinejoy wasm module not bound");
+  // Workerd compiles the module import at startup: WebAssembly.instantiate(module)
+  // resolves to the instance itself in that build, not { instance }.
+  const mod = moduleWasm as unknown as BufferSource;
+  const result = (await WebAssembly.instantiate(mod, {})) as unknown as
+    | { instance: { exports: unknown } }
+    | { exports: unknown };
+  if ("instance" in result && result.instance) {
+    return result.instance.exports as CrushExports;
+  }
+  if ("exports" in result && result.exports) {
+    return result.exports as CrushExports;
+  }
+  throw new Error("Cinejoy wasm module produced no exports");
+}
 
 async function loadCrush(signal: AbortSignal): Promise<CrushExports> {
   if (!crushPromise) {
+    if (moduleWasm) {
+      crushPromise = instantiateModuleWasm();
+      return crushPromise;
+    }
     crushPromise = (async () => {
       const response = await fetch(CRUSH_WASM_URL, { signal });
       if (!response.ok) throw new Error(`Cinejoy wasm answered ${response.status}`);
       const bytes = await response.arrayBuffer();
+      // Cloudflare Functions disallow runtime wasm compilation; Node/dev can compile.
+      if (typeof (globalThis as { CLOUDFLARE?: unknown }).CLOUDFLARE !== "undefined") {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        throw new Error("wasm-compile-unavailable");
+      }
       const { instance } = await WebAssembly.instantiate(bytes, {});
       return instance.exports as unknown as CrushExports;
     })().catch((error) => {

@@ -1,4 +1,8 @@
 import { handleCineboxApi } from "../../../src/lib/api";
+import { loadCrushFromModule } from "../../../src/lib/cinejoy";
+// @ts-expect-error wasm module import, bundled by Pages/Workers tooling
+import crushWasmMod from "./wasm/crush.wasm";
+const crushWasm = crushWasmMod as unknown as WebAssembly.Module;
 
 interface PagesContext {
   request: Request;
@@ -18,5 +22,6 @@ export async function onRequest(context: PagesContext): Promise<Response> {
     });
   }
 
+  loadCrushFromModule(crushWasm);
   return handleCineboxApi(context.request);
 }
