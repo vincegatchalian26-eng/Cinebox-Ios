@@ -2,6 +2,7 @@ import { AppLink as Link } from "@/components/app-link";
 import { formatRating, titleHref } from "@/lib/media";
 import type { TitleSummary } from "@/lib/types";
 import { PosterImage } from "./poster-image";
+import { TrailerPreview } from "./trailer-preview";
 
 interface PosterCardProps {
   item: TitleSummary;
@@ -28,6 +29,7 @@ export function PosterCard({ item, priority = false, compact = false }: PosterCa
             title={item.title}
             loading={priority ? "eager" : "lazy"}
           />
+          <TrailerPreview item={item} />
         </div>
         <div className="poster-card-meta">
           <h3 className="poster-card-title">{item.title}</h3>

@@ -3,6 +3,7 @@ import {
   getHomeData,
   getSimilarTitles,
 } from "./catalogue";
+import { getTmdbTrailer } from "./tmdb";
 import {
   getDetailsUpstream,
   getSeasonUpstream,
@@ -227,6 +228,35 @@ async function handleSimilar(params: URLSearchParams): Promise<Response> {
   } catch (error) {
     console.warn("Similar lookup failed", error);
     return json({ items: [] });
+  }
+}
+
+async function handleBecause(params: URLSearchParams): Promise<Response> {
+  const mediaType = normalizeMediaType(params.get("mediaType"));
+  const id = Number(params.get("id"));
+  if (!mediaType || !Number.isInteger(id) || id <= 0) {
+    return json({ error: "A valid title is required." }, 400);
+  }
+  try {
+    const items = await getSimilarTitles(mediaType, id, 12);
+    return json({ items });
+  } catch (error) {
+    console.warn("Because-you-watched lookup failed", error);
+    return json({ items: [] });
+  }
+}
+
+async function handleTrailer(params: URLSearchParams): Promise<Response> {  const mediaType = normalizeMediaType(params.get("mediaType"));
+  const id = Number(params.get("id"));
+  if (!mediaType || !Number.isInteger(id) || id <= 0) {
+    return json({ error: "A valid title is required." }, 400);
+  }
+  try {
+    const trailer = await getTmdbTrailer(mediaType, id);
+    return json({ trailer });
+  } catch (error) {
+    console.warn("Trailer lookup failed", error);
+    return json({ trailer: null });
   }
 }
 
@@ -625,12 +655,16 @@ async function routeCineboxRequest(request: Request): Promise<Response> {
       return handleDetails(params);
     case "similar":
       return handleSimilar(params);
+    case "trailer":
+      return handleTrailer(params); // feature 7
     case "search":
       return handleSearch(params);
     case "genres":
       return handleGenres();
     case "discover":
       return handleDiscover(params);
+    case "because":
+      return handleBecause(params);
     case "person":
       return handlePerson(params);
     case "season":

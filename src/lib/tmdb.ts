@@ -602,3 +602,38 @@ export async function getTmdbPerson(id: number): Promise<PersonDetails | null> {
     titles,
   };
 }
+
+export interface TrailerInfo {
+  key: string;
+  site: string;
+  name: string;
+}
+
+export async function getTmdbTrailer(mediaType: MediaType, id: number): Promise<TrailerInfo | null> {
+  const raw = await tmdbJson<{
+    results?: Array<{
+      key?: string;
+      site?: string;
+      name?: string;
+      official?: boolean;
+      type?: string;
+      published_at?: string;
+    }>;
+  }>(`/${mediaType}/${id}/videos`, { language: "en-US" }, { revalidate: 86400 });
+  const videos = (raw.results || []).filter((video) => video.key && video.site === "YouTube");
+  if (videos.length === 0) return null;
+  const score = (video: (typeof videos)[number]): number => {
+    let value = 0;
+    if (video.official) value += 10;
+    if (video.type === "Trailer") value += 5;
+    else if (video.type === "Teaser") value += 2;
+    return value;
+  };
+  videos.sort((a, b) => {
+    const diff = score(b) - score(a);
+    if (diff !== 0) return diff;
+    return (b.published_at || "").localeCompare(a.published_at || "");
+  });
+  const best = videos[0];
+  return { key: best.key as string, site: best.site as string, name: best.name || "Trailer" };
+}

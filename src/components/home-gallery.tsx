@@ -8,6 +8,7 @@ import { ArrowRightIcon } from "./icons";
 import { PersonalShelves } from "./personal-shelves";
 import { ContinueWatching } from "./continue-watching";
 import { SurpriseMe } from "./surprise-me";
+import { BecauseYouWatched } from "./because-you-watched";
 import { PosterRail } from "./poster-rail";
 import { HomeSkeleton } from "./skeletons";
 import { ErrorState, RetryButton } from "./states";
@@ -66,6 +67,7 @@ export function HomeGallery() {
       <PersonalShelves />
       <SurpriseMe />
       <ContinueWatching />
+      <BecauseYouWatched />
       <div className="home-shelves">
         {data.shelves.map((shelf, index) => (
           <PosterRail key={shelf.id} shelf={shelf} priorityCount={index === 0 ? 2 : 0} />
