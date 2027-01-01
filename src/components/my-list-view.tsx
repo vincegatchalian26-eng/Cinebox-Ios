@@ -7,6 +7,7 @@ import { formatRating, genreNames, titleHref } from "@/lib/media";
 import type { SavedTitle, TitleSummary } from "@/lib/types";
 import { CloseIcon, PlayIcon, StarIcon } from "./icons";
 import { PosterImage } from "./poster-image";
+import { SyncPanel } from "./sync-panel";
 import { PosterGridSkeleton } from "./skeletons";
 import { EmptyState } from "./states";
 
@@ -65,6 +66,7 @@ export function MyListView() {
 
   return (
     <section className="container catalogue-body" aria-label="My List">
+      <SyncPanel />
       <div className="results-bar">
         <p className="results-meta" role="status">
           <strong>{entries.length}</strong> saved {entries.length === 1 ? "title" : "titles"} on this device

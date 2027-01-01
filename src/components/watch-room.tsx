@@ -5,6 +5,7 @@ import { AppLink as Link } from "@/components/app-link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { removeProgress, saveProgress } from "@/lib/library";
+import { useWatchParty } from "@/components/watch-party";
 import { formatClock, formatRating, formatRuntime, titleHref, watchHref } from "@/lib/media";
 import type { Episode, MediaType, SeasonRef, StreamInfo, SubtitleTrack } from "@/lib/types";
 import {
@@ -693,6 +694,16 @@ export function WatchRoom({
             <ArrowLeftIcon size={17} />
             Back to title
           </Link>
+          <WatchPartyBar
+            mediaType={mediaType}
+            id={id}
+            season={season}
+            episode={episode}
+            playing={playing}
+            currentTime={currentTime}
+            videoRef={videoRef}
+            status={status}
+          />
         </div>
 
         <div className="watch-layout">
@@ -1072,6 +1083,142 @@ export function WatchRoom({
           ) : null}
         </div>
       </div>
+    </div>
+  );
+}
+
+type WatchPartyStatus = "loading" | "ready" | "error";
+
+function WatchPartyBar({
+  mediaType,
+  id,
+  season,
+  episode,
+  playing,
+  currentTime,
+  videoRef,
+  status,
+}: {
+  mediaType: string;
+  id: number;
+  season?: number;
+  episode?: number;
+  playing: boolean;
+  currentTime: number;
+  videoRef: React.RefObject<HTMLVideoElement | null>;
+  status: WatchPartyStatus;
+}) {
+  const [partyCode, setPartyCode] = useState<string | null>(null);
+  const [joinCode, setJoinCode] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [following, setFollowing] = useState(false);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const fromQuery = url.searchParams.get("party");
+    if (fromQuery && /^[A-Z2-9]{6}$/i.test(fromQuery)) {
+      setPartyCode(fromQuery.toUpperCase());
+      setFollowing(true);
+      setJoinCode(fromQuery.toUpperCase());
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!partyCode) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("party", partyCode);
+    window.history.replaceState(null, "", url.toString());
+  }, [partyCode]);
+
+  const follow = useCallback((positionSeconds: number, hostPlaying: boolean) => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (Math.abs(video.currentTime - positionSeconds) > 4) {
+      video.currentTime = positionSeconds;
+    }
+    if (hostPlaying && video.paused) void video.play().catch(() => undefined);
+    if (!hostPlaying && !video.paused) video.pause();
+  }, [videoRef]);
+
+  const { partyError } = useWatchParty({
+    enabled: Boolean(partyCode) && status === "ready",
+    isHost: !following,
+    code: partyCode ?? "",
+    mediaType,
+    id,
+    season,
+    episode,
+    playing,
+    currentTime,
+    follow,
+  });
+
+  const create = async () => {
+    try {
+      const res = await fetch("/api/cinebox/party", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "create" }),
+      });
+      const data = (await res.json()) as { code?: string; error?: string };
+      if (!res.ok || !data.code) throw new Error(data.error || "Could not start the party.");
+      setPartyCode(data.code);
+      setFollowing(false);
+      setNotice(`Party started. Share code ${data.code} — this device is the host.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not start the party.");
+    }
+  };
+
+  const join = async () => {
+    const clean = joinCode.trim().toUpperCase();
+    if (!/^[A-Z2-9]{6}$/.test(clean)) {
+      setNotice("Enter the 6-character party code.");
+      return;
+    }
+    const res = await fetch(`/api/cinebox/party?code=${encodeURIComponent(clean)}`);
+    if (!res.ok) {
+      const data = (await res.json()) as { error?: string };
+      setNotice(data.error || "That party code is not active.");
+      return;
+    }
+    setPartyCode(clean);
+    setFollowing(true);
+    setNotice(`Joined party ${clean}. Playback follows the host.`);
+  };
+
+  const leave = () => {
+    setPartyCode(null);
+    setFollowing(false);
+    setNotice(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("party");
+    window.history.replaceState(null, "", url.toString());
+  };
+
+  return (
+    <div className="party-bar">
+      {partyCode ? (
+        <>
+          <span className="party-bar__code" role="status">Party {partyCode}{following ? " · following host" : " · host"}</span>
+          <button className="party-bar__button" onClick={leave}>Leave</button>
+        </>
+      ) : (
+        <>
+          <button className="party-bar__button" onClick={create} disabled={status !== "ready"}>Start watch party</button>
+          <input
+            className="party-bar__input"
+            value={joinCode}
+            onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
+            placeholder="CODE"
+            maxLength={6}
+            aria-label="Party code"
+          />
+          <button className="party-bar__button party-bar__button--ghost" onClick={join} disabled={status !== "ready"}>Join</button>
+        </>
+      )}
+      {notice ? <span className="party-bar__notice" role="status">{notice}</span> : null}
+      {partyError ? <span className="party-bar__notice" role="alert">{partyError}</span> : null}
     </div>
   );
 }

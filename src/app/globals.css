@@ -3308,3 +3308,130 @@ ul {
 nextjs-portal {
   display: none !important;
 }
+
+/* Sync panel (My List) */
+.sync-panel {
+  margin: 0 0 22px;
+  padding: 16px 18px;
+  border: 1px solid rgba(22, 22, 22, 0.12);
+  border-radius: 14px;
+  background: rgba(22, 22, 22, 0.03);
+}
+.sync-panel__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink, #161616);
+}
+.sync-panel__hint {
+  margin: 4px 0 10px;
+  font-size: 13px;
+  color: var(--ink-soft, #3d3735);
+}
+.sync-panel__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sync-panel__input {
+  width: 110px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 22, 22, 0.25);
+  background: #fff;
+  color: var(--ink, #161616);
+  font-size: 14px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+.sync-panel__button {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: none;
+  background: #e01b2e;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sync-panel__button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.sync-panel__button--ghost {
+  background: transparent;
+  border: 1px solid #e01b2e;
+  color: #e01b2e;
+}
+.sync-panel__status {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--ink-soft, #3d3735);
+}
+
+/* Surprise me */
+.surprise-button {
+  display: block;
+  margin: 0 0 26px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  border: 1px solid #e01b2e;
+  background: #e01b2e;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.surprise-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Watch party bar */
+.party-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.party-bar__code {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--ink, #161616);
+}
+.party-bar__input {
+  width: 84px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(22, 22, 22, 0.25);
+  background: #fff;
+  color: var(--ink, #161616);
+  font-size: 13px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+.party-bar__button {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: none;
+  background: #e01b2e;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.party-bar__button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.party-bar__button--ghost {
+  background: transparent;
+  border: 1px solid #e01b2e;
+  color: #e01b2e;
+}
+.party-bar__notice {
+  font-size: 12px;
+  color: var(--ink-soft, #3d3735);
+}

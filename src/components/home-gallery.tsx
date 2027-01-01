@@ -7,6 +7,7 @@ import { Hero } from "./hero";
 import { ArrowRightIcon } from "./icons";
 import { PersonalShelves } from "./personal-shelves";
 import { ContinueWatching } from "./continue-watching";
+import { SurpriseMe } from "./surprise-me";
 import { PosterRail } from "./poster-rail";
 import { HomeSkeleton } from "./skeletons";
 import { ErrorState, RetryButton } from "./states";
@@ -63,6 +64,7 @@ export function HomeGallery() {
     <>
       <Hero featured={data.hero.featured} supporting={data.hero.supporting} copy={data.copy} />
       <PersonalShelves />
+      <SurpriseMe />
       <ContinueWatching />
       <div className="home-shelves">
         {data.shelves.map((shelf, index) => (

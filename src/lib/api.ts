@@ -66,6 +66,9 @@ interface RawStreamResponse {
   candidates?: RawCandidate[];
 }
 
+import { handleSync } from "./sync";
+import { handleParty } from "./party";
+
 function json(data: unknown, status = 200): Response {
   return Response.json(data, {
     status,
@@ -639,6 +642,10 @@ async function routeCineboxRequest(request: Request): Promise<Response> {
       return handleMedia(request, params);
     case "image":
       return handleImage(params);
+    case "sync":
+      return handleSync(request, params);
+    case "party":
+      return handleParty(request, params);
     default:
       return json({ error: "Not found." }, 404);
   }
