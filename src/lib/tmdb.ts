@@ -90,6 +90,7 @@ export function mapTmdbSummary(raw: RawSummary, fallback?: MediaType): TitleSumm
   if (!mediaType || !raw.id || !raw.poster_path) return null;
   const date = raw.release_date || raw.first_air_date || "";
   const year = date.slice(0, 4);
+  if (raw.original_language === "hi") return null;
   return {
     id: Number(raw.id),
     mediaType,

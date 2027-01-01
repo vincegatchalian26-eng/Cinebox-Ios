@@ -1,5 +1,5 @@
 import { AppLink as Link } from "@/components/app-link";
-import { formatRating, genreNames, titleHref } from "@/lib/media";
+import { formatRating, genreNames, titleHref, yearLabel } from "@/lib/media";
 import type { SiteCopy } from "@/lib/site-copy";
 import type { TitleSummary } from "@/lib/types";
 import { ArrowRightIcon } from "./icons";
@@ -94,7 +94,7 @@ export function Hero({ featured, supporting, copy }: HeroProps) {
                   <span className="hero-also-copy">
                     <strong>{item.title}</strong>
                     <small>
-                      {[item.year, item.mediaType === "movie" ? "Film" : "Series"].filter(Boolean).join(" · ")}
+                      {[yearLabel(item.year), item.mediaType === "movie" ? "Film" : "Series"].filter(Boolean).join(" · ")}
                     </small>
                   </span>
                 </Link>

@@ -31,6 +31,15 @@ const GENRE_NAMES: Record<number, string> = {
   10768: "War & Politics",
 };
 
+export function isUpcomingYear(year: string): boolean {
+  const value = Number(year);
+  return Number.isFinite(value) && year.length === 4 && value >= new Date().getFullYear();
+}
+
+export function yearLabel(year: string): string {
+  return isUpcomingYear(year) ? "Upcoming" : year;
+}
+
 export function genreName(id: number): string {
   return GENRE_NAMES[id] ?? "More";
 }

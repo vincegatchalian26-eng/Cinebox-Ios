@@ -1,5 +1,5 @@
 import { AppLink as Link } from "@/components/app-link";
-import { formatRating, titleHref } from "@/lib/media";
+import { formatRating, titleHref, yearLabel } from "@/lib/media";
 import type { TitleSummary } from "@/lib/types";
 import { PosterImage } from "./poster-image";
 import { TrailerPreview } from "./trailer-preview";
@@ -13,7 +13,7 @@ interface PosterCardProps {
 export function PosterCard({ item, priority = false, compact = false }: PosterCardProps) {
   const kind = item.mediaType === "movie" ? "Film" : "Series";
   const rating = item.rating > 0 ? `★ ${formatRating(item.rating)}` : "";
-  const subline = [item.year, kind, rating].filter(Boolean).join(" · ");
+  const subline = [yearLabel(item.year), kind, rating].filter(Boolean).join(" · ");
 
   return (
     <article className={`poster-card${compact ? " is-compact" : ""}`}>

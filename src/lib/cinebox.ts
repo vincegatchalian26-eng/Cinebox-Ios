@@ -90,6 +90,8 @@ export function mapSummary(raw: RawSummary): TitleSummary | null {
   if (!mediaType || !raw.poster || !raw.id) return null;
   const dateYear = raw.release_date ? raw.release_date.slice(0, 4) : "";
   const year = raw.year || dateYear || "";
+  const language = raw.originalLanguage || "";
+  if (language === "hi") return null;
   return {
     id: Number(raw.id),
     mediaType,
@@ -100,7 +102,7 @@ export function mapSummary(raw: RawSummary): TitleSummary | null {
     rating: Number(raw.rating) || 0,
     year: year.length === 4 ? year : "",
     genres: Array.isArray(raw.genreIds) ? raw.genreIds : [],
-    language: raw.originalLanguage || "",
+    language,
   };
 }
 
