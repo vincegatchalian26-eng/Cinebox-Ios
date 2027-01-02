@@ -1,4 +1,3 @@
-import { isExcludedCatalogTitle } from "./catalog-policy";
 import { imageUrl } from "./media";
 import type { Details, Episode, GenreOption, MediaType, PersonDetails, PersonSummary, TitleSummary } from "./types";
 
@@ -58,7 +57,6 @@ interface RawSummary {
   release_date?: string;
   first_air_date?: string;
   original_language?: string;
-  origin_country?: string[];
   genre_ids?: number[];
   popularity?: number;
 }
@@ -79,7 +77,6 @@ interface RawDetails extends RawSummary {
   content_ratings?: { results?: Array<{ iso_3166_1?: string; rating?: string }> };
   external_ids?: { imdb_id?: string | null };
   imdb_id?: string | null;
-  production_countries?: Array<{ iso_3166_1?: string }>;
 }
 
 function resolveMediaType(raw: RawSummary, fallback?: MediaType): MediaType | null {
@@ -93,7 +90,7 @@ export function mapTmdbSummary(raw: RawSummary, fallback?: MediaType): TitleSumm
   if (!mediaType || !raw.id || !raw.poster_path) return null;
   const date = raw.release_date || raw.first_air_date || "";
   const year = date.slice(0, 4);
-  if (isExcludedCatalogTitle({ language: raw.original_language, originCountries: raw.origin_country })) return null;
+  if (raw.original_language === "hi") return null;
   return {
     id: Number(raw.id),
     mediaType,
@@ -232,11 +229,6 @@ export async function getTmdbDetails(mediaType: MediaType, id: number): Promise<
     { revalidate: 3600 },
   );
   if (!raw || (!raw.title && !raw.name)) return null;
-  const originCountries = [
-    ...(raw.origin_country || []),
-    ...(raw.production_countries || []).map((country) => country.iso_3166_1).filter((code): code is string => Boolean(code)),
-  ];
-  if (isExcludedCatalogTitle({ language: raw.original_language, originCountries })) return null;
   return mapTmdbDetails(mediaType, id, raw);
 }
 

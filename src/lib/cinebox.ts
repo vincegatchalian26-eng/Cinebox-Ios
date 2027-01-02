@@ -1,4 +1,3 @@
-import { isExcludedCatalogTitle } from "./catalog-policy";
 import { imageUrl, normalizeMediaType } from "./media";
 import { getTmdbDetails, getTmdbSeason, hasTmdbKey, mergeDetails, searchTmdb } from "./tmdb";
 import type { Details, Episode, MediaType, TitleSummary } from "./types";
@@ -92,7 +91,7 @@ export function mapSummary(raw: RawSummary): TitleSummary | null {
   const dateYear = raw.release_date ? raw.release_date.slice(0, 4) : "";
   const year = raw.year || dateYear || "";
   const language = raw.originalLanguage || "";
-  if (isExcludedCatalogTitle({ language })) return null;
+  if (language === "hi") return null;
   return {
     id: Number(raw.id),
     mediaType,
@@ -195,11 +194,9 @@ export async function getDetailsUpstream(mediaType: MediaType, id: number): Prom
   }
 
   const fallback = await tmdbPromise;
-  const details = primary && fallback ? mergeDetails(primary, fallback) : primary ?? fallback;
-  if (details && isExcludedCatalogTitle(details)) {
-    throw new UpstreamError("This title is not available in your catalog.", 404);
-  }
-  if (details) return details;
+  if (primary && fallback) return mergeDetails(primary, fallback);
+  if (primary) return primary;
+  if (fallback) return fallback;
   if (upstreamError instanceof UpstreamError) throw upstreamError;
   throw new UpstreamError(upstreamError instanceof Error ? upstreamError.message : "No details are available for this title", 502);
 }

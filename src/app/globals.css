@@ -2368,7 +2368,6 @@ ul {
 }
 .stage-overlay.stage-loading {
   background: rgba(18, 12, 13, 0.72);
-  cursor: pointer;
 }
 .stage-overlay.stage-loading span:last-child {
   font-size: 0.84rem;

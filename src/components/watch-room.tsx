@@ -109,7 +109,6 @@ export function WatchRoom({
   const [streamAttempt, setStreamAttempt] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [waiting, setWaiting] = useState(false);
-  const [loadingHidden, setLoadingHidden] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [scrubTime, setScrubTime] = useState<number | null>(null);
   const [duration, setDuration] = useState(0);
@@ -516,18 +515,6 @@ export function WatchRoom({
     };
   }, [selectedSubtitle, status, streamInfo, candidateIndex]);
 
-  useEffect(() => {
-    setLoadingHidden(false);
-  }, [status]);
-
-  const handleStageClick = () => {
-    if (status === "loading") {
-      setLoadingHidden((hidden) => !hidden);
-      return;
-    }
-    togglePlay();
-  };
-
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
     if (!video || status !== "ready") return;
@@ -742,7 +729,7 @@ export function WatchRoom({
                   poster={poster || undefined}
                   aria-label={`${title}${isTv ? `, ${nowPlayingLabel}` : ""} video player`}
                   tabIndex={0}
-                  onClick={handleStageClick}
+                  onClick={togglePlay}
                   onKeyDown={handleVideoKeyDown}
                   onPlay={() => {
                     pendingSeekRef.current = null;
@@ -789,13 +776,8 @@ export function WatchRoom({
                   onEnded={handleEnded}
                 />
 
-                {status === "loading" && !loadingHidden ? (
-                  <div
-                    className="stage-overlay stage-loading"
-                    role="status"
-                    aria-live="polite"
-                    onClick={() => setLoadingHidden(true)}
-                  >
+                {status === "loading" ? (
+                  <div className="stage-overlay stage-loading" role="status" aria-live="polite">
                     <PlayerSpinner />
                     <strong>Finding a stream{isTv ? ` for ${seasonLabel} E${episodeCode}` : ""}…</strong>
                     <span>
