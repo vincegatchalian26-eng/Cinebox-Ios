@@ -713,6 +713,13 @@ export function WatchRoom({
               ref={frameRef}
             >
               <div className="player-stage">
+                {status === "loading" && poster ? (
+                  <div
+                    className="player-loading-art"
+                    style={{ backgroundImage: `url("${poster}")` }}
+                    aria-hidden="true"
+                  />
+                ) : null}
                 {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
                 <video
                   ref={videoRef}
@@ -866,7 +873,7 @@ export function WatchRoom({
                 ) : null}
               </div>
 
-              <div className="player-deck" aria-label="Playback controls">
+              <div className={`player-deck${status === "ready" ? " is-ready" : ""}`} aria-label="Playback controls">
                 <div className="deck-buttons">
                   <button
                     type="button"

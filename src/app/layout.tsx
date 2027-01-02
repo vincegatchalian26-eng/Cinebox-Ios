@@ -9,6 +9,7 @@ import { SITE_COPY } from "@/lib/site-copy";
 import "./globals.css";
 import "./editorial.css";
 import "./app.css";
+import "./genre-shelf.css";
 
 export const metadata: Metadata = {
   title: {

@@ -3,6 +3,7 @@
 import { AppLink as Link } from "@/components/app-link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { GENRE_SHELF_EVENT, getShelfState, openShelfPicker, type LocalProfile } from "@/lib/profile";
 import { BrandMark } from "./brand";
 import { CloseIcon, MenuIcon, SearchIcon } from "./icons";
 import { InstallAppButton } from "./install-app";
@@ -21,10 +22,24 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [menuQuery, setMenuQuery] = useState("");
+  const [profile, setProfile] = useState<LocalProfile | null>(null);
 
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const syncProfile = () => setProfile(getShelfState().profile);
+    syncProfile();
+    window.addEventListener(GENRE_SHELF_EVENT, syncProfile);
+    window.addEventListener("storage", syncProfile);
+    return () => {
+      window.removeEventListener(GENRE_SHELF_EVENT, syncProfile);
+      window.removeEventListener("storage", syncProfile);
+    };
+  }, []);
+
+  const profileInitial = profile?.name.trim().charAt(0).toUpperCase() || "G";
 
   useEffect(() => {
     if (!open) return;
@@ -97,6 +112,24 @@ export function SiteHeader() {
         </form>
 
         <div className="header-actions">
+          <button
+            type="button"
+            className="profile-chip"
+            onClick={openShelfPicker}
+            aria-label={
+              profile
+                ? `Signed in as ${profile.name}. Edit your shelves`
+                : "Browsing as guest. Pick your shelves"
+            }
+            title={profile ? `${profile.name} · Edit your shelves` : "Pick your shelves"}
+          >
+            <span className="profile-avatar" aria-hidden="true">
+              {profileInitial}
+            </span>
+            <span className="profile-chip-text" aria-hidden="true">
+              {profile ? profile.name : "Guest"}
+            </span>
+          </button>
           <InstallAppButton variant="header" />
           <button
             type="button"
@@ -155,6 +188,16 @@ export function SiteHeader() {
               ))}
             </nav>
             <InstallAppButton variant="menu" />
+            <button
+              type="button"
+              className="mobile-shelf-link"
+              onClick={() => {
+                setOpen(false);
+                openShelfPicker();
+              }}
+            >
+              {profile ? `${profile.name}'s shelves` : "Pick your shelves"}
+            </button>
             <p className="mobile-menu-note">Movies, television and animation, arranged like a gallery.</p>
           </div>
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { SHELF_GENRES } from "@/lib/genres";
 import { genreName } from "@/lib/media";
 import type { CatalogueKind, TitleSummary } from "@/lib/types";
 import { CheckIcon, CloseIcon } from "./icons";
@@ -28,8 +29,27 @@ export function CatalogueView({ kind }: { kind: CatalogueKind }) {
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [genre, setGenre] = useState<number | null>(null);
+  const [queryGenre, setQueryGenre] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>(kind === "updated" ? "newest" : "rating");
   const [visible, setVisible] = useState(PAGE_SIZE);
+
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("genre");
+    if (requested) setQueryGenre(requested);
+  }, []);
+
+  const clearQueryParam = () => {
+    if (typeof window !== "undefined" && window.location.search) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  };
+
+  const clearGenreFilter = () => {
+    setGenre(null);
+    setQueryGenre(null);
+    clearQueryParam();
+    setVisible(PAGE_SIZE);
+  };
 
   useEffect(() => {
     let active = true;
@@ -72,9 +92,21 @@ export function CatalogueView({ kind }: { kind: CatalogueKind }) {
       .map(([id]) => id);
   }, [items]);
 
+  const queryGenreDef = useMemo(
+    () => SHELF_GENRES.find((entry) => entry.name.toLowerCase() === queryGenre?.toLowerCase()) ?? null,
+    [queryGenre],
+  );
+
+  const activeGenreIds = useMemo(() => {
+    if (genre !== null) return [genre];
+    return queryGenreDef ? queryGenreDef.tmdbIds : null;
+  }, [genre, queryGenreDef]);
+
   const filtered = useMemo(() => {
     if (!items) return [];
-    const list = genre === null ? [...items] : items.filter((item) => item.genres.includes(genre));
+    const list = activeGenreIds === null
+      ? [...items]
+      : items.filter((item) => item.genres.some((id) => activeGenreIds.includes(id)));
     return list.sort((a, b) => {
       if (sort === "newest") {
         const byYear = Number(b.year || 0) - Number(a.year || 0);
@@ -83,7 +115,7 @@ export function CatalogueView({ kind }: { kind: CatalogueKind }) {
       if (sort === "title") return a.title.localeCompare(b.title);
       return b.rating - a.rating || Number(b.year || 0) - Number(a.year || 0);
     });
-  }, [items, genre, sort]);
+  }, [items, activeGenreIds, sort]);
 
   if (error) {
     return (
@@ -123,7 +155,8 @@ export function CatalogueView({ kind }: { kind: CatalogueKind }) {
 
   const shown = filtered.slice(0, visible);
   const remaining = filtered.length - shown.length;
-  const activeGenre = genre === null ? null : genreName(genre);
+  const activeGenre = genre !== null ? genreName(genre) : queryGenreDef?.name ?? null;
+  const allActive = activeGenreIds === null;
 
   return (
     <section className="container catalogue-body" aria-label="Catalogue results">
@@ -131,18 +164,15 @@ export function CatalogueView({ kind }: { kind: CatalogueKind }) {
         <div className="filter-row" role="group" aria-label="Filter catalogue by genre">
           <button
             type="button"
-            className={`filter-chip${genre === null ? " is-active" : ""}`}
-            aria-pressed={genre === null}
-            onClick={() => {
-              setGenre(null);
-              setVisible(PAGE_SIZE);
-            }}
+            className={`filter-chip${allActive ? " is-active" : ""}`}
+            aria-pressed={allActive}
+            onClick={clearGenreFilter}
           >
-            {genre === null ? <CheckIcon size={14} /> : null}
+            {allActive ? <CheckIcon size={14} /> : null}
             All
           </button>
           {genreOptions.map((id) => {
-            const active = genre === id;
+            const active = activeGenreIds?.includes(id) ?? false;
             return (
               <button
                 key={id}
@@ -150,6 +180,8 @@ export function CatalogueView({ kind }: { kind: CatalogueKind }) {
                 className={`filter-chip${active ? " is-active" : ""}`}
                 aria-pressed={active}
                 onClick={() => {
+                  clearQueryParam();
+                  setQueryGenre(null);
                   setGenre(active ? null : id);
                   setVisible(PAGE_SIZE);
                 }}
@@ -191,7 +223,7 @@ export function CatalogueView({ kind }: { kind: CatalogueKind }) {
           ) : null}
         </p>
         {activeGenre ? (
-          <button type="button" className="text-link text-link-button" onClick={() => setGenre(null)}>
+          <button type="button" className="text-link text-link-button" onClick={clearGenreFilter}>
             <CloseIcon size={15} />
             Clear filter
           </button>
@@ -203,7 +235,7 @@ export function CatalogueView({ kind }: { kind: CatalogueKind }) {
           title="No titles match that genre."
           message="This shelf has plenty to offer, just not in that corner. Clear the filter to see everything again."
           action={
-            <button type="button" className="btn btn-outline" onClick={() => setGenre(null)}>
+            <button type="button" className="btn btn-outline" onClick={clearGenreFilter}>
               Clear filter
             </button>
           }
