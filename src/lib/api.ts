@@ -389,6 +389,7 @@ async function handleSeason(params: URLSearchParams): Promise<Response> {
   }
 
   try {
+    await getDetailsUpstream("tv", id);
     const episodes = await getSeasonUpstream(id, season);
     return json({ episodes });
   } catch (error) {
@@ -416,13 +417,11 @@ async function handleStream(params: URLSearchParams): Promise<Response> {
   let originalLanguage = params.get("originalLanguage") || "";
 
   try {
-    if (!title) {
-      const details = await getDetailsUpstream(mediaType, id);
-      title = details.title;
-      year = year || details.year;
-      imdbId = imdbId || details.imdbId;
-      originalLanguage = originalLanguage || details.language;
-    }
+    const details = await getDetailsUpstream(mediaType, id);
+    title = details.title;
+    year = year || details.year;
+    imdbId = imdbId || details.imdbId;
+    originalLanguage = originalLanguage || details.language;
 
     let raw: RawStreamResponse = {};
     let upstreamFailed = false;
@@ -512,6 +511,9 @@ async function handleStream(params: URLSearchParams): Promise<Response> {
     };
     return json(payload);
   } catch (error) {
+    if (error instanceof UpstreamError && error.status === 404) {
+      return json({ error: "This title is not available in your catalog." }, 404);
+    }
     console.error("CineBox stream lookup failed", error);
     return json({ error: "The playback source did not answer. Check your connection and try again." }, 502);
   }
