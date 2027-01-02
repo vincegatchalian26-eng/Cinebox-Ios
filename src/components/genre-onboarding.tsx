@@ -83,6 +83,16 @@ export function GenreOnboarding({ catalogue, onChanged }: GenreOnboardingProps) 
     if (!step) return;
     const root = document.documentElement;
     root.classList.add("shelf-gate-open");
+    const background = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        ".skip-link, .site-header, .site-footer, .app-tabbar, .app-tabbar-spacer, .shelf-home-main",
+      ),
+    );
+    const previousAria = background.map((element) => element.getAttribute("aria-hidden"));
+    for (const element of background) {
+      element.setAttribute("inert", "");
+      element.setAttribute("aria-hidden", "true");
+    }
     const focusTimer = window.setTimeout(() => {
       const panel = panelRef.current;
       if (!panel) return;
@@ -98,6 +108,11 @@ export function GenreOnboarding({ catalogue, onChanged }: GenreOnboardingProps) 
     return () => {
       window.clearTimeout(focusTimer);
       root.classList.remove("shelf-gate-open");
+      background.forEach((element, index) => {
+        element.removeAttribute("inert");
+        if (previousAria[index] === null) element.removeAttribute("aria-hidden");
+        else element.setAttribute("aria-hidden", previousAria[index] as string);
+      });
     };
   }, [step]);
 
@@ -381,12 +396,12 @@ export function GenreOnboarding({ catalogue, onChanged }: GenreOnboardingProps) 
                 {SHELF_GENRES.map((genre) => {
                   const active = selected.includes(genre.id);
                   const artwork = genreArtwork(catalogue, genre, 2);
-                  const order = selected.indexOf(genre.id);
                   return (
                     <button
                       key={genre.id}
                       type="button"
                       className={`genre-tile${active ? " is-selected" : ""}`}
+                      aria-label={genre.name}
                       aria-pressed={active}
                       onClick={() => toggleGenre(genre)}
                     >
@@ -406,7 +421,6 @@ export function GenreOnboarding({ catalogue, onChanged }: GenreOnboardingProps) 
                       <span className="genre-tile-check" aria-hidden="true">
                         {active ? <CheckIcon size={17} /> : null}
                       </span>
-                      {active ? <span className="sr-only">Shelf {order + 1}</span> : null}
                     </button>
                   );
                 })}
