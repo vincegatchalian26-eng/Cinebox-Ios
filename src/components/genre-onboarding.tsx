@@ -187,6 +187,15 @@ export function GenreOnboarding({ catalogue, onChanged }: GenreOnboardingProps) 
     });
   };
 
+  const lastGenreActionRef = useRef<{ id: string; at: number } | null>(null);
+  const selectGenreOnce = (genre: ShelfGenre) => {
+    const now = Date.now();
+    const last = lastGenreActionRef.current;
+    if (last && last.id === genre.id && now - last.at < 300) return;
+    lastGenreActionRef.current = { id: genre.id, at: now };
+    toggleGenre(genre);
+  };
+
   const canSave = selected.length >= MIN_SHELF_GENRES;
   const remaining = Math.max(0, MIN_SHELF_GENRES - selected.length);
 
@@ -404,14 +413,15 @@ export function GenreOnboarding({ catalogue, onChanged }: GenreOnboardingProps) 
                       aria-label={genre.name}
                       aria-pressed={active}
                       onPointerDown={(event) => {
-                        if (event.pointerType === "mouse" && event.button === 0) toggleGenre(genre);
+                        if (event.pointerType !== "touch" && event.button === 0) selectGenreOnce(genre);
+                      }}
+                      onMouseDown={(event) => {
+                        if (event.button === 0) selectGenreOnce(genre);
                       }}
                       onPointerUp={(event) => {
-                        if (event.pointerType !== "mouse") toggleGenre(genre);
+                        if (event.pointerType !== "mouse") selectGenreOnce(genre);
                       }}
-                      onClick={(event) => {
-                        if (event.detail === 0) toggleGenre(genre);
-                      }}
+                      onClick={() => selectGenreOnce(genre)}
                     >
                       <span className="genre-tile-art" aria-hidden="true">
                         {artwork.length > 0 ? (
