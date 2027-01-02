@@ -403,7 +403,15 @@ export function GenreOnboarding({ catalogue, onChanged }: GenreOnboardingProps) 
                       className={`genre-tile${active ? " is-selected" : ""}`}
                       aria-label={genre.name}
                       aria-pressed={active}
-                      onClick={() => toggleGenre(genre)}
+                      onPointerDown={(event) => {
+                        if (event.pointerType === "mouse" && event.button === 0) toggleGenre(genre);
+                      }}
+                      onPointerUp={(event) => {
+                        if (event.pointerType !== "mouse") toggleGenre(genre);
+                      }}
+                      onClick={(event) => {
+                        if (event.detail === 0) toggleGenre(genre);
+                      }}
                     >
                       <span className="genre-tile-art" aria-hidden="true">
                         {artwork.length > 0 ? (
